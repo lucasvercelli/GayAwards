@@ -7,7 +7,7 @@ const TERNAS = [
   {
     id: "duo-gay",
     titulo: "👯‍♂️ 1. Dúo Gay del Año",
-    descripcion: "Las parejas que más dieron de qué hablar este año.",
+    descripcion: "Elegi a la parejita mas llora pija del año.",
     nominados: [
       { id: "pareja-1", nombre: "Lucas & Mati", descripcion: "Inseparables hasta para ir al baño. Comparten el gloss.", emoji: "💅" },
       { id: "pareja-2", nombre: "Fede & Tomi", descripcion: "Se pelean, se bloquean y se arreglan en la misma noche.", emoji: "🔥" },
@@ -18,7 +18,7 @@ const TERNAS = [
   {
     id: "inventor",
     titulo: "🧠 2. Inventor del Año",
-    descripcion: "Para el que tira las mejores excusas o inventa los planes más falopa.",
+    descripcion: "El chupa pija que anota frases que nunca pasaron",
     nominados: [
       { id: "inv-1", nombre: "Candidato A", descripcion: "Por la excusa de 'me quedé dormido' a las 9 PM.", emoji: "🛌" },
       { id: "inv-2", nombre: "Candidato B", descripcion: "Por inventar previas que terminan en la nada misma.", emoji: "🤡" },
@@ -27,7 +27,7 @@ const TERNAS = [
   {
     id: "escritor",
     titulo: "✍️ 3. Escritor del Año",
-    descripcion: "Esa persona que te manda un testamento por WhatsApp cada vez que hay bardo.",
+    descripcion: "No deja pasar una el muy hijo de puta",
     nominados: [
       { id: "esc-1", nombre: "Candidato A", descripcion: "Revivió la literatura con 8 audios y 5 textos largos.", emoji: "📜" },
       { id: "esc-2", nombre: "Candidato B", descripcion: "Usa puntos y comas cuando está enojada.", emoji: "✒️" },
@@ -36,7 +36,7 @@ const TERNAS = [
   {
     id: "screenshot",
     titulo: "📸 4. Mejor Screenshot",
-    descripcion: "La captura de pantalla que arruinó reputaciones o nos hizo estallar.",
+    descripcion: "Putazo captado in fraginti",
     nominados: [
       { id: "ss-1", nombre: "El escrache del finde", descripcion: "Ese mensaje borrado que se llegó a leer.", emoji: "📱" },
       { id: "ss-2", nombre: "La traición", descripcion: "Cuando mandó captura al grupo equivocado.", emoji: "🖼️" },
@@ -85,10 +85,10 @@ export default function Home() {
         ))}
         <div className="z-10 flex flex-col items-center bg-white/10 backdrop-blur-xl border border-white/20 p-10 md:p-16 rounded-3xl shadow-[0_0_80px_rgba(217,70,239,0.5)] animate-fade-in-up">
           <h1 className="text-5xl md:text-8xl font-black mb-8 text-center text-transparent bg-clip-text bg-gradient-to-r from-red-500 via-yellow-400 via-green-400 via-blue-500 via-purple-500 to-red-500 animate-rainbow-text-pulse drop-shadow-2xl uppercase tracking-wider leading-none">
-            Premios <br /> de la cuerpa
+            Gay <br /> Awards
           </h1>
           <p className="mb-12 text-fuchsia-100 text-center max-w-xl text-xl font-medium">
-            ¡Llegó el momento de votar, mi ciela! Inicia sesión para garantizar que esta elección sea transparente. ✨💅👑
+            El dia que Tomochos estaba esperando llegó.
           </p>
           <button onClick={() => signIn("google")} className="group relative overflow-hidden bg-white text-purple-900 font-black py-5 px-12 rounded-full hover:scale-110 transition-all duration-300 shadow-[0_0_30px_rgba(255,255,255,0.6)] active:scale-95">
             <span className="relative z-10 flex items-center gap-3 text-lg">
@@ -107,7 +107,7 @@ export default function Home() {
   // 🚀 LA MAGIA SUCEDE ACÁ: Enviar datos a Laravel
   const confirmarVotos = async () => {
     if (Object.keys(votos).length === 0) {
-      alert("¡No votaste en ninguna categoría, reina! 🛑 Vuelve atrás y elige a alguien.");
+      alert("Mogolico de mierda no votaste nada. Anda para atras y votá.");
       return;
     }
 
@@ -139,7 +139,7 @@ export default function Home() {
         setPaso(TERNAS.length + 2);
       } else {
         const errorData = await response.json();
-        alert(`Hubo un drama guardando los votos: ${errorData.message || "Error desconocido"}`);
+        alert(`Error de guardado: ${errorData.message || "Error desconocido"}`);
       }
     } catch (error) {
       console.error("Error de conexión:", error);
@@ -160,12 +160,12 @@ export default function Home() {
           <header className="flex flex-col md:flex-row justify-between items-center mb-16 bg-white/5 backdrop-blur-md border border-white/10 p-7 rounded-3xl shadow-xl animate-fade-in-down relative z-10">
             <div className="text-center md:text-left mb-5 md:mb-0">
               <h1 className="text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-pink-400 via-violet-400 to-pink-400 animate-rainbow-text">
-                ¡Hola, {session.user?.name}! 💅👑
+                ¡Hola, {session.user?.name}!
               </h1>
-              <p className="text-fuchsia-300 font-semibold mt-1 text-lg">Sirviendo votos y devorando categorías.</p>
+              <p className="text-fuchsia-300 font-semibold mt-1 text-lg">Vota bien.</p>
             </div>
             <button onClick={() => signOut()} className="text-md font-bold bg-white/10 hover:bg-white/20 border border-white/20 px-8 py-3 rounded-full transition-all hover:shadow-[0_0_20px_rgba(255,255,255,0.4)] hover:-translate-y-1 active:scale-95">
-              Cerrar Sesión 👋
+              Cerrar Sesión
             </button>
           </header>
         )}
@@ -174,12 +174,12 @@ export default function Home() {
         {paso === 0 && (
           <section className="text-center py-20 animate-fade-in-up">
             <div className="text-8xl mb-8 animate-wiggle">🏆</div>
-            <h2 className="text-5xl font-black mb-6 drop-shadow-lg text-white">¡Bienvenide a la votación!</h2>
+            <h2 className="text-5xl font-black mb-6 drop-shadow-lg text-white">¡Bienvenido a los Awards!</h2>
             <p className="text-xl text-fuchsia-200 mb-12 max-w-2xl mx-auto">
-              Tenés {TERNAS.length} categorías por delante. Pensá bien tus votos porque acá las traiciones quedan registradas. ¿Estás listx para servir?
+              Tenés {TERNAS.length} categorías por delante. Vota bien. No queremos otro Milei.
             </p>
             <button onClick={irAlSiguiente} className="bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white font-black py-5 px-12 rounded-full transition-all hover:scale-110 shadow-[0_0_40px_rgba(236,72,153,0.5)] active:scale-95 uppercase tracking-widest text-xl">
-              Empezar a votar ✨
+              Empezar a votar
             </button>
           </section>
         )}
@@ -210,7 +210,7 @@ export default function Home() {
                       <p className="text-center text-pink-100/80 mb-4 font-medium text-lg leading-relaxed">{nominado.descripcion}</p>
                     </div>
                     <div className={`text-center font-black uppercase tracking-widest transition-opacity ${seleccionado ? "text-pink-400 opacity-100" : "opacity-0"}`}>
-                      ¡Seleccionado! 💖
+                      ¡Seleccionado!
                     </div>
                   </div>
                 );
@@ -220,7 +220,7 @@ export default function Home() {
             <div className="flex justify-center h-20">
               {votoActual && (
                 <button onClick={paso === TERNAS.length ? irAlResumen : irAlSiguiente} className="bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-black py-4 px-12 rounded-full transition-all hover:scale-105 shadow-[0_0_30px_rgba(16,185,129,0.5)] active:scale-95 uppercase tracking-widest text-xl animate-fade-in-up">
-                  {paso === TERNAS.length ? "Ver Resumen Final 👀" : "Siguiente Categoría ➡️"}
+                  {paso === TERNAS.length ? "Ver Resumen Final" : "Siguiente Categoría ➡️"}
                 </button>
               )}
             </div>
@@ -231,9 +231,9 @@ export default function Home() {
         {paso === TERNAS.length + 1 && (
           <section className="max-w-4xl mx-auto animate-fade-in-up">
             <h2 className="text-5xl font-black mb-4 text-center text-transparent bg-clip-text bg-gradient-to-r from-pink-400 via-violet-400 to-pink-400">
-              ¡Tu Boleta Electoral! 🗳️
+              ¡Vista previa Final!
             </h2>
-            <p className="text-center text-fuchsia-200 mb-10 text-xl">Revisá bien a quién elegiste antes de mandar todo a la urna.</p>
+            <p className="text-center text-fuchsia-200 mb-10 text-xl">Revisá bien a quién elegiste.</p>
 
             <div className="bg-white/5 backdrop-blur-md border border-white/10 rounded-[35px] p-8 mb-12 shadow-2xl">
               {TERNAS.map((terna, index) => {
@@ -267,9 +267,9 @@ export default function Home() {
         {paso === TERNAS.length + 2 && (
           <section className="text-center py-32 animate-fade-in-up">
             <div className="text-9xl mb-8 animate-bounce">💖</div>
-            <h2 className="text-6xl font-black mb-6 text-white drop-shadow-xl">¡Listo, mi ciela!</h2>
+            <h2 className="text-6xl font-black mb-6 text-white drop-shadow-xl">¡Listo!</h2>
             <p className="text-2xl text-fuchsia-200 mb-12 max-w-2xl mx-auto font-medium">
-              Tus votos ya están guardados bajo siete llaves en la base de datos. ¡Gracias por participar y que gane el más icónico! ✨
+              Tus votos ya están guardados. ¡Gracias por participar y que gane el más putazo! ✨
             </p>
             <button onClick={() => signOut()} className="bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold py-4 px-10 rounded-full transition-all hover:scale-105">
               Cerrar Sesión 👋
