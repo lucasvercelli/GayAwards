@@ -275,7 +275,7 @@ export default function Home() {
               Cerrar Sesión 👋
             </button>
           </section>
-        )}
+        )} 
 
       </div>
     </main>
