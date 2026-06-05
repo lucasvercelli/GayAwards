@@ -272,10 +272,10 @@ export default function Home() {
               Tus votos ya están guardados. ¡Gracias por participar y que gane el más putazo! ✨
             </p>
             <button onClick={() => signOut()} className="bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold py-4 px-10 rounded-full transition-all hover:scale-105">
-              Cerrar Sesión 👋
+              Cerrar Sesión
             </button>
           </section>
-        )} 
+        )}      
 
       </div>
     </main>
