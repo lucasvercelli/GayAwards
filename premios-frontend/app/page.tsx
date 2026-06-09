@@ -1,6 +1,7 @@
 "use client";
 import { useSession, signIn, signOut } from "next-auth/react";
 import { useState, useEffect } from "react";
+import confetti from "canvas-confetti";
 
 // 🌈 LA LISTA DE TERNAS Y NOMINADOS
 const TERNAS = [
@@ -70,7 +71,7 @@ export default function Home() {
   // ESTADOS DEL WIZARD (MULTIPASO)
   const [paso, setPaso] = useState(0); 
   const [votos, setVotos] = useState<Record<string, any>>({}); 
-  const [isSubmitting, setIsSubmitting] = useState(false); // Estado para el botón de carga
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     setIsMounted(true);
@@ -114,6 +115,29 @@ export default function Home() {
   const irAlSiguiente = () => setPaso(paso + 1);
   const irAlResumen = () => setPaso(TERNAS.length + 1);
 
+  // 💥 FUNCIÓN PARA VOTAR Y TIRAR CONFETI
+  const handleVotar = (nominado: any, e: React.MouseEvent) => {
+    const terna = paso > 0 && paso <= TERNAS.length ? TERNAS[paso - 1] : null;
+    
+    if (terna) {
+      setVotos({ ...votos, [terna.id]: nominado });
+    }
+
+    const x = e.clientX / window.innerWidth;
+    const y = e.clientY / window.innerHeight;
+
+    const lgbtColors = ['#FF0018', '#FFA52C', '#FFFF41', '#008018', '#0000F9', '#86007D'];
+
+    confetti({
+      particleCount: 100,
+      spread: 70,
+      origin: { x, y },
+      colors: lgbtColors,
+      zIndex: 9999,
+      disableForReducedMotion: true
+    });
+  };
+
   // 🚀 LA MAGIA SUCEDE ACÁ: Enviar datos a Laravel
   const confirmarVotos = async () => {
     if (Object.keys(votos).length === 0) {
@@ -123,7 +147,6 @@ export default function Home() {
 
     setIsSubmitting(true);
 
-    // Preparamos el paquete de datos
     const payload = {
       user_email: session.user?.email,
       user_name: session.user?.name,
@@ -134,7 +157,6 @@ export default function Home() {
     };
 
     try {
-      // Le pegamos a tu servidor local de Laravel
       const response = await fetch("http://127.0.0.1:8000/api/votes", {
         method: "POST",
         headers: {
@@ -145,7 +167,6 @@ export default function Home() {
       });
 
       if (response.ok) {
-        // Si Laravel responde con un 200 OK, pasamos a la pantalla de agradecimiento
         setPaso(TERNAS.length + 2);
       } else {
         const errorData = await response.json();
@@ -213,7 +234,11 @@ export default function Home() {
               {ternaActual.nominados.map((nominado) => {
                 const seleccionado = votoActual?.id === nominado.id;
                 return (
-                  <div key={nominado.id} onClick={() => setVotos({ ...votos, [ternaActual.id]: nominado })} className={`group cursor-pointer backdrop-blur-lg border-4 p-8 rounded-[35px] transition-all duration-300 shadow-xl flex flex-col justify-between ${seleccionado ? "bg-pink-900/40 border-pink-500 shadow-[0_15px_50px_rgba(236,72,153,0.6)] scale-[1.02]" : "bg-white/10 border-white/10 hover:border-pink-400/50 hover:-translate-y-2"}`}>
+                  <div 
+                    key={nominado.id} 
+                    onClick={(e) => handleVotar(nominado, e)} 
+                    className={`group cursor-pointer backdrop-blur-lg border-4 p-8 rounded-[35px] transition-all duration-300 shadow-xl flex flex-col justify-between ${seleccionado ? "bg-pink-900/40 border-pink-500 shadow-[0_15px_50px_rgba(236,72,153,0.6)] scale-[1.02]" : "bg-white/10 border-white/10 hover:border-pink-400/50 hover:-translate-y-2"}`}
+                  >
                     <div>
                       <div className="text-6xl mb-6 text-center group-hover:scale-110 transition-transform duration-300">{nominado.emoji}</div>
                       <h3 className="text-3xl font-black mb-3 text-center text-pink-300">{nominado.nombre}</h3>
@@ -237,38 +262,78 @@ export default function Home() {
           </section>
         )}
 
-        {/* PASO FINAL: Resumen de Votos */}
+        {/* PASO FINAL: Resumen de Votos (AHORA SÍ CON EL DISEÑO DE TARJETAS CLARAS) */}
         {paso === TERNAS.length + 1 && (
-          <section className="max-w-4xl mx-auto animate-fade-in-up">
-            <h2 className="text-5xl font-black mb-4 text-center text-transparent bg-clip-text bg-gradient-to-r from-pink-400 via-violet-400 to-pink-400">
-              ¡Vista previa Final!
-            </h2>
-            <p className="text-center text-fuchsia-200 mb-10 text-xl">Revisá bien a quién elegiste.</p>
+          <section className="max-w-5xl mx-auto animate-fade-in-up">
+            <div className="bg-[#FFFDF9] rounded-[40px] p-8 md:p-12 shadow-2xl relative overflow-hidden border border-pink-100">
+              
+              <div className="absolute top-4 right-8 text-5xl opacity-80 animate-wiggle">🏳️‍🌈</div>
+              <div className="absolute bottom-10 left-6 text-4xl opacity-50">✨</div>
+              <div className="absolute top-20 left-10 text-3xl opacity-60">🎉</div>
 
-            <div className="bg-white/5 backdrop-blur-md border border-white/10 rounded-[35px] p-8 mb-12 shadow-2xl">
-              {TERNAS.map((terna, index) => {
-                const voto = votos[terna.id];
-                return (
-                  <div key={terna.id} className="flex flex-col md:flex-row items-center justify-between border-b border-white/10 py-6 last:border-0 gap-4">
-                    <div className="text-center md:text-left flex-1">
-                      <p className="text-pink-400 font-bold uppercase text-sm mb-1">{terna.titulo}</p>
-                      {voto ? <p className="text-2xl font-black text-white">{voto.emoji} {voto.nombre}</p> : <p className="text-xl font-bold text-red-400">⚠️ No votaste en esta categoría</p>}
+              <h2 className="text-6xl font-black mb-12 text-center text-transparent bg-clip-text bg-gradient-to-r from-pink-500 via-yellow-500 to-purple-500 animate-rainbow-text drop-shadow-sm">
+                Tu Resumen
+              </h2>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-14 relative z-10">
+                {TERNAS.map((terna, index) => {
+                  const voto = votos[terna.id];
+                  const isLastOdd = index === TERNAS.length - 1 && TERNAS.length % 2 !== 0;
+
+                  return (
+                    <div 
+                      key={terna.id} 
+                      className={`relative p-[3px] rounded-[24px] bg-gradient-to-r from-pink-400 via-purple-400 to-cyan-400 shadow-lg transition-transform duration-300 hover:scale-[1.02] ${isLastOdd ? 'md:col-span-2 md:w-2/3 md:mx-auto' : ''}`}
+                    >
+                      <div className="bg-white rounded-[21px] p-8 h-full flex flex-col items-center justify-center text-center">
+                        
+                        {voto ? (
+                          <>
+                            <div className="text-7xl mb-4 animate-bounce-in-right">{voto.emoji}</div>
+                            <h3 className="text-pink-700 font-black uppercase text-sm tracking-widest mb-1">
+                              {terna.titulo}
+                            </h3>
+                            <p className="text-slate-800 text-2xl font-black mb-8">
+                              {voto.nombre}
+                            </p>
+                          </>
+                        ) : (
+                          <>
+                            <div className="text-7xl mb-4 opacity-50">⚠️</div>
+                            <h3 className="text-pink-700 font-black uppercase text-sm tracking-widest mb-1">
+                              {terna.titulo}
+                            </h3>
+                            <p className="text-red-500 text-xl font-bold mb-8">
+                              Te olvidaste de votar acá
+                            </p>
+                          </>
+                        )}
+
+                        <button 
+                          onClick={() => setPaso(index + 1)} 
+                          disabled={isSubmitting} 
+                          className="bg-gradient-to-r from-cyan-400 to-teal-400 hover:from-cyan-500 hover:to-teal-500 text-white font-bold py-2 px-8 rounded-full shadow-md transition-all active:scale-95 flex items-center gap-2"
+                        >
+                          ✏️ Modificar
+                        </button>
+                      </div>
                     </div>
-                    <button onClick={() => setPaso(index + 1)} disabled={isSubmitting} className="bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold py-2 px-6 rounded-full transition-all active:scale-95 whitespace-nowrap disabled:opacity-50">
-                      Modificar ✏️
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
 
-            <div className="flex justify-center">
-              <button onClick={confirmarVotos} disabled={isSubmitting} className="group relative overflow-hidden bg-gradient-to-r from-pink-600 via-purple-600 to-cyan-600 hover:from-pink-500 hover:via-purple-500 hover:to-cyan-500 text-white font-black py-6 px-16 rounded-full transition-all hover:scale-105 shadow-[0_0_50px_rgba(217,70,239,0.5)] active:scale-95 uppercase tracking-widest text-2xl disabled:opacity-50 disabled:hover:scale-100 disabled:cursor-not-allowed">
-                <span className="relative z-10 flex items-center gap-3">
-                  {isSubmitting ? "Enviando Votos... ⏳" : "Confirmar Votos 🏳️‍🌈"}
-                </span>
-                {!isSubmitting && <div className="absolute inset-0 h-full w-full bg-gradient-to-r from-transparent via-white/40 to-transparent -translate-x-full group-hover:animate-shimmer"></div>}
-              </button>
+              <div className="flex justify-center relative z-10">
+                <button 
+                  onClick={confirmarVotos} 
+                  disabled={isSubmitting} 
+                  className="group relative overflow-hidden bg-gradient-to-r from-pink-700 to-purple-800 hover:from-pink-600 hover:to-purple-700 text-white font-black py-5 px-16 rounded-full transition-all hover:scale-105 shadow-[0_10px_30px_rgba(192,38,211,0.3)] active:scale-95 text-xl disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <span className="relative z-10">
+                    {isSubmitting ? "Enviando Votos... ⏳" : "Confirmar y Enviar Votos"}
+                  </span>
+                </button>
+              </div>
+
             </div>
           </section>
         )}
