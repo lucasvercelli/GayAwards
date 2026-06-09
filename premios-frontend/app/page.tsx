@@ -9,10 +9,10 @@ const TERNAS = [
     titulo: "👯‍♂️ 1. Dúo Gay del Año",
     descripcion: "Elegi a la parejita mas llora pija del año.",
     nominados: [
-      { id: "pareja-1", nombre: "Lucas & Mati", descripcion: "Inseparables hasta para ir al baño. Comparten el gloss.", emoji: "💅" },
-      { id: "pareja-2", nombre: "Fede & Tomi", descripcion: "Se pelean, se bloquean y se arreglan en la misma noche.", emoji: "🔥" },
-      { id: "pareja-3", nombre: "Ale & Nico", descripcion: "El combo perfecto de chisme, veneno y drama.", emoji: "🐍" },
-      { id: "pareja-4", nombre: "Santi & Fran", descripcion: "Combinan los outfits para salir sin avisarse.", emoji: "✨" },
+      { id: "pareja-1", nombre: "Saba & Tomi", descripcion: "La lucha de LP es para tapar su amor.", emoji: "💅" },
+      { id: "pareja-2", nombre: "Tomi & Facu", descripcion: "Mucha tension gay de roles Oso-Twink.", emoji: "🔥" },
+      { id: "pareja-3", nombre: "Feli & Nico", descripcion: "Vecinos con derecho.", emoji: "🐍" },
+      { id: "pareja-4", nombre: "Lucas & Gulli", descripcion: "Yo puto no soy.", emoji: "✨" },
     ]
   },
   {
@@ -20,8 +20,8 @@ const TERNAS = [
     titulo: "🧠 2. Inventor del Año",
     descripcion: "El chupa pija que anota frases que nunca pasaron",
     nominados: [
-      { id: "inv-1", nombre: "Candidato A", descripcion: "Por la excusa de 'me quedé dormido' a las 9 PM.", emoji: "🛌" },
-      { id: "inv-2", nombre: "Candidato B", descripcion: "Por inventar previas que terminan en la nada misma.", emoji: "🤡" },
+      { id: "inv-1", nombre: "Felipe", descripcion: "Encima esta colorado el hijo de puta.", emoji: "🛌" },
+      { id: "inv-2", nombre: "Lucas", descripcion: "Si me van a votar se van a tener que parar de mano.", emoji: "🤡" },
     ]
   },
   {
@@ -29,26 +29,36 @@ const TERNAS = [
     titulo: "✍️ 3. Escritor del Año",
     descripcion: "No deja pasar una el muy hijo de puta",
     nominados: [
-      { id: "esc-1", nombre: "Candidato A", descripcion: "Revivió la literatura con 8 audios y 5 textos largos.", emoji: "📜" },
-      { id: "esc-2", nombre: "Candidato B", descripcion: "Usa puntos y comas cuando está enojada.", emoji: "✒️" },
+      { id: "esc-1", nombre: "Lucas", descripcion: "Y si.", emoji: "📜" },
+      { id: "esc-2", nombre: "Gulli", descripcion: "Como debe ser.", emoji: "✒️" },
     ]
   },
   {
     id: "screenshot",
     titulo: "📸 4. Mejor Screenshot",
-    descripcion: "Putazo captado in fraginti",
+    descripcion: "Putazo captado in fraganti",
     nominados: [
-      { id: "ss-1", nombre: "El escrache del finde", descripcion: "Ese mensaje borrado que se llegó a leer.", emoji: "📱" },
-      { id: "ss-2", nombre: "La traición", descripcion: "Cuando mandó captura al grupo equivocado.", emoji: "🖼️" },
+      { id: "ss-1", nombre: "Captura 1", descripcion: "VER.", emoji: "📱" },
+      { id: "ss-2", nombre: "Captura 2", descripcion: "VER.", emoji: "🖼️" },
     ]
   },
   {
     id: "puto-de-oro",
     titulo: "👑 5. Puto de Oro",
-    descripcion: "El galardón máximo. La reina indiscutida, legend and star.",
+    descripcion: "El que nadie quiere, pero todos anhelan.",
     nominados: [
-      { id: "oro-1", nombre: "Candidato A", descripcion: "Sirvió, devoró y no dejó migajas en todo el año.", emoji: "🌟" },
-      { id: "oro-2", nombre: "Candidato B", descripcion: "Simplemente la más icónica de la juntada.", emoji: "🏆" },
+      { id: "oro-1", nombre: "PUTAZO 1", descripcion: "VER.", emoji: "🌟" },
+      { id: "oro-2", nombre: "PUTAZO 2", descripcion: "VER.", emoji: "🏆" },
+      { id: "oro-3", nombre: "PUTAZO 3", descripcion: "VER.", emoji: "👑" },
+      { id: "oro-4", nombre: "PUTAZO 4", descripcion: "VER.", emoji: "🥇" },
+      { id: "oro-5", nombre: "PUTAZO 5", descripcion: "VER.", emoji: "🏅" },
+      { id: "oro-6", nombre: "PUTAZO 6", descripcion: "VER.", emoji: "🎖️" },
+      { id: "oro-7", nombre: "PUTAZO 7", descripcion: "VER.", emoji: "🏅" },
+      { id: "oro-8", nombre: "PUTAZO 8", descripcion: "VER.", emoji: "🥇" },
+      { id: "oro-9", nombre: "PUTAZO 9", descripcion: "VER.", emoji: "🏆" },
+      { id: "oro-10", nombre: "PUTAZO 10", descripcion: "VER.", emoji: "👑" },
+      { id: "oro-11", nombre: "PUTAZO 11", descripcion: "VER.", emoji: "🌟" },
+      { id: "oro-12", nombre: "PUTAZO 12", descripcion: "VER.", emoji: "🏆" }
     ]
   }
 ];
