@@ -1,6 +1,6 @@
 "use client";
 import { useSession, signIn, signOut } from "next-auth/react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import confetti from "canvas-confetti";
 
 // 🌈 LA LISTA DE TERNAS Y NOMINADOS
@@ -73,6 +73,10 @@ export default function Home() {
   const [votos, setVotos] = useState<Record<string, any>>({}); 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // CONTROL DE LA MÚSICA DE FONDO
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [musicaSonando, setMusicaSonando] = useState(false);
+
   useEffect(() => {
     setIsMounted(true);
   }, []);
@@ -112,7 +116,27 @@ export default function Home() {
     );
   }
 
-  const irAlSiguiente = () => setPaso(paso + 1);
+  // FUNCIONES DE NAVEGACIÓN Y MÚSICA
+  const toggleMusica = () => {
+    if (audioRef.current) {
+      if (musicaSonando) {
+        audioRef.current.pause();
+      } else {
+        audioRef.current.play().catch(e => console.log(e));
+      }
+      setMusicaSonando(!musicaSonando);
+    }
+  };
+
+  const irAlSiguiente = () => {
+    // Si estamos en el paso 0 y pasamos al 1, mandamos play a la música
+    if (paso === 0 && audioRef.current && !musicaSonando) {
+      audioRef.current.play().catch(e => console.log("El navegador bloqueó el audio", e));
+      setMusicaSonando(true);
+    }
+    setPaso(paso + 1);
+  };
+  
   const irAlResumen = () => setPaso(TERNAS.length + 1);
 
   // 💥 FUNCIÓN PARA VOTAR Y TIRAR CONFETI
@@ -185,6 +209,20 @@ export default function Home() {
 
   return (
     <main className="min-h-screen bg-gradient-to-b from-slate-950 via-purple-950 to-slate-950 text-white p-6 md:p-12 font-sans selection:bg-pink-500 selection:text-white relative">
+      
+      {/* EL REPRODUCTOR OCULTO */}
+      <audio ref={audioRef} src="/himno-gay.mp3" loop />
+
+      {/* BOTÓN FLOTANTE PARA PAUSAR/REPRODUCIR LA MÚSICA */}
+      {paso > 0 && (
+        <button 
+          onClick={toggleMusica}
+          className="fixed bottom-6 right-6 z-50 bg-pink-600/80 hover:bg-pink-500 backdrop-blur-md text-white p-4 rounded-full shadow-[0_0_20px_rgba(219,39,119,0.5)] transition-all hover:scale-110 active:scale-95 border border-pink-400 text-xl"
+        >
+          {musicaSonando ? "🔊" : "🔇"}
+        </button>
+      )}
+
       <div className="max-w-6xl mx-auto">
         
         {paso <= TERNAS.length + 1 && (
@@ -262,16 +300,16 @@ export default function Home() {
           </section>
         )}
 
-        {/* PASO FINAL: Resumen de Votos (AHORA SÍ CON EL DISEÑO DE TARJETAS CLARAS) */}
+        {/* PASO FINAL: Resumen de Votos (OSCURO GLASSMORPHISM) */}
         {paso === TERNAS.length + 1 && (
           <section className="max-w-5xl mx-auto animate-fade-in-up">
-            <div className="bg-[#FFFDF9] rounded-[40px] p-8 md:p-12 shadow-2xl relative overflow-hidden border border-pink-100">
+            <div className="bg-white/5 backdrop-blur-md border border-white/10 rounded-[40px] p-8 md:p-12 shadow-2xl relative overflow-hidden">
               
               <div className="absolute top-4 right-8 text-5xl opacity-80 animate-wiggle">🏳️‍🌈</div>
               <div className="absolute bottom-10 left-6 text-4xl opacity-50">✨</div>
               <div className="absolute top-20 left-10 text-3xl opacity-60">🎉</div>
 
-              <h2 className="text-6xl font-black mb-12 text-center text-transparent bg-clip-text bg-gradient-to-r from-pink-500 via-yellow-500 to-purple-500 animate-rainbow-text drop-shadow-sm">
+              <h2 className="text-6xl font-black mb-12 text-center text-transparent bg-clip-text bg-gradient-to-r from-pink-400 via-violet-400 to-pink-400 animate-rainbow-text drop-shadow-sm">
                 Tu Resumen
               </h2>
 
@@ -283,27 +321,27 @@ export default function Home() {
                   return (
                     <div 
                       key={terna.id} 
-                      className={`relative p-[3px] rounded-[24px] bg-gradient-to-r from-pink-400 via-purple-400 to-cyan-400 shadow-lg transition-transform duration-300 hover:scale-[1.02] ${isLastOdd ? 'md:col-span-2 md:w-2/3 md:mx-auto' : ''}`}
+                      className={`relative p-[3px] rounded-[24px] bg-gradient-to-r from-pink-500 via-purple-500 to-cyan-500 shadow-lg transition-transform duration-300 hover:scale-[1.02] ${isLastOdd ? 'md:col-span-2 md:w-2/3 md:mx-auto' : ''}`}
                     >
-                      <div className="bg-white rounded-[21px] p-8 h-full flex flex-col items-center justify-center text-center">
+                      <div className="bg-slate-950 rounded-[21px] p-8 h-full flex flex-col items-center justify-center text-center">
                         
                         {voto ? (
                           <>
                             <div className="text-7xl mb-4 animate-bounce-in-right">{voto.emoji}</div>
-                            <h3 className="text-pink-700 font-black uppercase text-sm tracking-widest mb-1">
+                            <h3 className="text-pink-400 font-black uppercase text-sm tracking-widest mb-1">
                               {terna.titulo}
                             </h3>
-                            <p className="text-slate-800 text-2xl font-black mb-8">
+                            <p className="text-white text-2xl font-black mb-8 drop-shadow-md">
                               {voto.nombre}
                             </p>
                           </>
                         ) : (
                           <>
                             <div className="text-7xl mb-4 opacity-50">⚠️</div>
-                            <h3 className="text-pink-700 font-black uppercase text-sm tracking-widest mb-1">
+                            <h3 className="text-pink-400 font-black uppercase text-sm tracking-widest mb-1">
                               {terna.titulo}
                             </h3>
-                            <p className="text-red-500 text-xl font-bold mb-8">
+                            <p className="text-red-400 text-xl font-bold mb-8">
                               Te olvidaste de votar acá
                             </p>
                           </>
@@ -312,7 +350,7 @@ export default function Home() {
                         <button 
                           onClick={() => setPaso(index + 1)} 
                           disabled={isSubmitting} 
-                          className="bg-gradient-to-r from-cyan-400 to-teal-400 hover:from-cyan-500 hover:to-teal-500 text-white font-bold py-2 px-8 rounded-full shadow-md transition-all active:scale-95 flex items-center gap-2"
+                          className="bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold py-2 px-8 rounded-full shadow-md transition-all active:scale-95 flex items-center gap-2"
                         >
                           ✏️ Modificar
                         </button>
@@ -326,10 +364,10 @@ export default function Home() {
                 <button 
                   onClick={confirmarVotos} 
                   disabled={isSubmitting} 
-                  className="group relative overflow-hidden bg-gradient-to-r from-pink-700 to-purple-800 hover:from-pink-600 hover:to-purple-700 text-white font-black py-5 px-16 rounded-full transition-all hover:scale-105 shadow-[0_10px_30px_rgba(192,38,211,0.3)] active:scale-95 text-xl disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="group relative overflow-hidden bg-gradient-to-r from-pink-600 via-purple-600 to-cyan-600 hover:from-pink-500 hover:via-purple-500 hover:to-cyan-500 text-white font-black py-5 px-16 rounded-full transition-all hover:scale-105 shadow-[0_0_50px_rgba(217,70,239,0.5)] active:scale-95 text-xl disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  <span className="relative z-10">
-                    {isSubmitting ? "Enviando Votos... ⏳" : "Confirmar y Enviar Votos"}
+                  <span className="relative z-10 flex items-center gap-3">
+                    {isSubmitting ? "Enviando Votos... ⏳" : "Confirmar y Enviar Votos 🏳️‍🌈"}
                   </span>
                 </button>
               </div>
