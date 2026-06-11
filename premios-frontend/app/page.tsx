@@ -268,8 +268,7 @@ export default function Home() {
               {ternaActual.descripcion}
             </p>
             
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-12">
-              {ternaActual.nominados.map((nominado) => {
+              <div className={`grid gap-6 mb-12 ${ternaActual.nominados.length > 4 ? 'grid-cols-2 lg:grid-cols-3' : 'grid-cols-1 md:grid-cols-2'}`}>              {ternaActual.nominados.map((nominado) => {
                 const seleccionado = votoActual?.id === nominado.id;
                 return (
                   <div 
