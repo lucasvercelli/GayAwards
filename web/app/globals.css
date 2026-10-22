@@ -479,6 +479,197 @@ body {
   text-shadow: 0 0 2vh color-mix(in srgb, var(--acento) 60%, transparent);
 }
 
+/* ===================== Página: más vida ===================== */
+.fondo-vivo {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.fondo-vivo span {
+  position: absolute;
+  width: 46vmax;
+  height: 46vmax;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.16;
+  animation: flotar-mancha 28s ease-in-out infinite alternate;
+}
+.fondo-vivo span:nth-child(1) {
+  background: #ff4fcb;
+  top: -18vmax;
+  right: -12vmax;
+}
+.fondo-vivo span:nth-child(2) {
+  background: #7b5cff;
+  bottom: -20vmax;
+  left: -14vmax;
+  animation-duration: 34s;
+  animation-delay: -8s;
+}
+.fondo-vivo span:nth-child(3) {
+  background: #2fd4a6;
+  top: 40%;
+  left: 45%;
+  width: 30vmax;
+  height: 30vmax;
+  opacity: 0.08;
+  animation-duration: 40s;
+  animation-delay: -15s;
+}
+@keyframes flotar-mancha {
+  0% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(6vmax, 4vmax) scale(1.12);
+  }
+  100% {
+    transform: translate(-5vmax, 7vmax) scale(0.95);
+  }
+}
+
+.logo-salta {
+  display: inline-block;
+  transition: transform 0.3s cubic-bezier(0.2, 1.6, 0.3, 1);
+}
+.logo-salta:hover {
+  transform: rotate(-4deg) scale(1.08);
+}
+
+/* Título que entra palabra por palabra */
+.palabra-entra {
+  opacity: 0;
+  animation: palabra-entra 0.8s cubic-bezier(0.2, 1.5, 0.3, 1) forwards;
+}
+@keyframes palabra-entra {
+  from {
+    opacity: 0;
+    transform: translateY(0.6em) rotate(6deg) scale(0.8);
+    filter: blur(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+/* Botón con un brillo que lo cruza */
+.brillo-boton {
+  position: relative;
+  overflow: hidden;
+}
+.brillo-boton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.55) 50%, transparent 70%);
+  transform: translateX(-120%);
+  animation: brillo-cruza 3.2s ease-in-out 1.5s infinite;
+}
+@keyframes brillo-cruza {
+  0%,
+  60% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(120%);
+  }
+}
+
+/* Filas de categorías del inicio */
+.fila-cat {
+  transition:
+    background 0.25s,
+    transform 0.25s;
+}
+.fila-cat:hover {
+  background: color-mix(in srgb, var(--c) 18%, transparent);
+  transform: translateX(6px);
+}
+.fila-cat:hover .emoji-baila {
+  animation: baila 0.6s ease-in-out;
+}
+@keyframes baila {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: rotate(-16deg) scale(1.2);
+  }
+  75% {
+    transform: rotate(14deg) scale(1.2);
+  }
+}
+
+/* Cinta con las frases ganadoras */
+.cinta {
+  overflow: hidden;
+  transform: rotate(-1.5deg);
+  background: linear-gradient(90deg, rgba(255, 79, 203, 0.16), rgba(123, 92, 255, 0.16));
+  border-block: 2px solid rgba(255, 79, 203, 0.35);
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+.cinta-pista {
+  display: flex;
+  width: max-content;
+  animation: cinta-corre linear infinite;
+}
+.cinta:hover .cinta-pista {
+  animation-play-state: paused;
+}
+.cinta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.9rem 1.5rem;
+  white-space: nowrap;
+  font-size: 1.1rem;
+}
+@keyframes cinta-corre {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Cuenta regresiva */
+.cuenta {
+  position: relative;
+  background:
+    linear-gradient(#2a1150, #2a1150) padding-box,
+    linear-gradient(120deg, #ff4fcb, #ffd34f, #2fd4a6, #4fa3ff, #b06bff) border-box;
+  border: 2px solid transparent;
+  box-shadow: 0 0 40px rgba(255, 79, 203, 0.18);
+}
+.tic {
+  animation: tic 0.45s cubic-bezier(0.2, 1.6, 0.3, 1);
+}
+@keyframes tic {
+  from {
+    transform: translateY(-30%) scale(0.85);
+    opacity: 0.2;
+  }
+}
+
+/* Una boleta elegida cambia de animación (el borde que gira): que no vuelva a quedar invisible */
+.boleta[aria-pressed="true"].aparecer {
+  opacity: 1;
+}
+
+/* Tarjetas: se levantan al pasar el mouse */
+.levanta {
+  transition:
+    transform 0.3s cubic-bezier(0.2, 1.4, 0.3, 1),
+    box-shadow 0.3s;
+}
+.levanta:hover {
+  transform: translateY(-4px) rotate(-0.4deg);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

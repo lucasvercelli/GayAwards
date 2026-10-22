@@ -19,12 +19,16 @@ export function Marco({ children, ancho = "max-w-5xl" }: { children: React.React
     : LINKS;
 
   return (
-    <div className="min-h-dvh flex flex-col">
+    <div className="relative min-h-dvh flex flex-col isolate">
+      {/* Fondo: manchas de color que flotan despacito */}
+      <div className="fondo-vivo" aria-hidden>
+        <span /><span /><span />
+      </div>
       <div className="franjas h-1.5" aria-hidden>
         <span /><span /><span /><span /><span /><span />
       </div>
       <header className={`${ancho} w-full mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center gap-x-6 gap-y-3`}>
-        <Link href="/" className="disco text-2xl holo mr-auto">
+        <Link href="/" className="disco text-2xl holo mr-auto logo-salta">
           Gay Awards
         </Link>
         <nav className="flex flex-wrap gap-1 text-sm font-semibold order-3 sm:order-none w-full sm:w-auto">
@@ -36,7 +40,7 @@ export function Marco({ children, ancho = "max-w-5xl" }: { children: React.React
                 href={l.href}
                 aria-current={activo ? "page" : undefined}
                 className={`px-2.5 sm:px-3 py-1.5 rounded-full whitespace-nowrap transition-colors ${
-                  activo ? "bg-crema text-noche" : "text-lila hover:text-crema"
+                  activo ? "bg-crema text-noche shadow-[0_0_18px_rgba(255,242,250,.35)]" : "text-lila hover:text-crema hover:bg-white/5"
                 }`}
               >
                 {l.texto}

@@ -3,7 +3,15 @@ import { db, dbLista } from "./db";
 import { categorias, config, estadisticas, nominados, votos } from "./schema";
 import { anioEdicion, filasAutomaticas } from "./premios";
 
-export type Config = { votacionAbierta: boolean; resultadosPublicos: boolean; tuAnioPublico: boolean };
+export type Config = {
+  votacionAbierta: boolean;
+  resultadosPublicos: boolean;
+  tuAnioPublico: boolean;
+  // Cuenta regresiva en el inicio (se prende desde Admin)
+  cuentaRegresiva: boolean;
+  fechaGala: string | null; // ISO
+  cierreVotacion: string | null; // ISO
+};
 
 export async function leerConfig(): Promise<Config> {
   await dbLista();
@@ -13,6 +21,9 @@ export async function leerConfig(): Promise<Config> {
     votacionAbierta: m.votacion_abierta === "1",
     resultadosPublicos: m.resultados_publicos === "1",
     tuAnioPublico: m.tu_anio_publico === "1",
+    cuentaRegresiva: m.cuenta_regresiva === "1",
+    fechaGala: m.fecha_gala || null,
+    cierreVotacion: m.cierre_votacion || null,
   };
 }
 
@@ -22,13 +33,21 @@ export async function guardarConfig(cambios: Partial<Config>) {
     ["votacion_abierta", cambios.votacionAbierta],
     ["resultados_publicos", cambios.resultadosPublicos],
     ["tu_anio_publico", cambios.tuAnioPublico],
+    ["cuenta_regresiva", cambios.cuentaRegresiva],
   ];
+  const textos: [string, string | null | undefined][] = [
+    ["fecha_gala", cambios.fechaGala],
+    ["cierre_votacion", cambios.cierreVotacion],
+  ];
+  const guardar = (clave: string, valor: string) =>
+    db.insert(config).values({ clave, valor }).onConflictDoUpdate({ target: config.clave, set: { valor } });
   for (const [clave, v] of pares) {
+    if (v !== undefined) await guardar(clave, v ? "1" : "0");
+  }
+  for (const [clave, v] of textos) {
     if (v === undefined) continue;
-    await db
-      .insert(config)
-      .values({ clave, valor: v ? "1" : "0" })
-      .onConflictDoUpdate({ target: config.clave, set: { valor: v ? "1" : "0" } });
+    const fecha = v ? new Date(v) : null;
+    await guardar(clave, fecha && !Number.isNaN(fecha.getTime()) ? fecha.toISOString() : "");
   }
   return leerConfig();
 }

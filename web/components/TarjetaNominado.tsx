@@ -9,11 +9,13 @@ export function TarjetaNominado({
   color,
   elegido,
   onElegir,
+  retraso,
 }: {
   n: Nominado;
   color: string;
   elegido?: boolean;
   onElegir?: (e: React.MouseEvent) => void;
+  retraso?: number;
 }) {
   const esFrase = n.origen === "mensual" || (n.descripcion.length > 60 && !n.imagen);
   // Es un div con rol de botón porque adentro puede haber un link a Discord
@@ -34,7 +36,11 @@ export function TarjetaNominado({
     : {};
 
   return (
-    <div {...interactivo} className={`boleta w-full p-5 flex flex-col gap-4 ${onElegir ? "cursor-pointer" : ""}`}>
+    <div
+      {...interactivo}
+      className={`boleta w-full p-5 flex flex-col gap-4 ${onElegir ? "cursor-pointer" : ""} ${retraso !== undefined ? "aparecer" : ""}`}
+      style={retraso !== undefined ? { animationDelay: `${retraso}s` } : undefined}
+    >
       {elegido && (
         <span
           className="sello absolute -top-3 right-4 bg-oro text-noche text-sm font-extrabold px-3 py-1 rounded-full"

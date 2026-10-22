@@ -1,3 +1,4 @@
+import type { Config } from "@/lib/datos";
 import { categoriasConNominados, guardarConfig, leerConfig, quienVotoQue, resultados } from "@/lib/datos";
 import { db, dbLista } from "@/lib/db";
 import { votos } from "@/lib/schema";
@@ -32,11 +33,11 @@ export async function GET() {
   });
 }
 
-// Abrir/cerrar votación y publicar resultados
+// Abrir/cerrar votación, publicar resultados y la cuenta regresiva
 export async function PATCH(req: Request) {
   const a = await soloAdmin();
   if (a.error) return a.error;
-  const body = (await req.json().catch(() => ({}))) as { votacionAbierta?: boolean; resultadosPublicos?: boolean };
+  const body = (await req.json().catch(() => ({}))) as Partial<Config>;
   return json({ config: await guardarConfig(body) });
 }
 

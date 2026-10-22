@@ -1,17 +1,24 @@
 "use client";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Cargando, Marco } from "@/components/Marco";
 import { Entrada } from "@/components/Entrada";
 import { TarjetaNominado } from "@/components/TarjetaNominado";
 import { Aviso } from "@/components/Aviso";
+import { CuentaRegresiva } from "@/components/CuentaRegresiva";
 import type { CategoriaConNominados } from "@/lib/datos";
 import { FRANJA_CLARA, COLORES_ORGULLO, confetiEn, confetiGanador, pedir } from "@/lib/cliente";
 import { fraseEnUnaLinea } from "@/lib/frase";
 
 type Estado = {
-  config: { votacionAbierta: boolean; resultadosPublicos: boolean };
+  config: {
+    votacionAbierta: boolean;
+    resultadosPublicos: boolean;
+    cuentaRegresiva?: boolean;
+    fechaGala?: string | null;
+    cierreVotacion?: string | null;
+  };
   misVotos: Record<string, number>;
   categorias: CategoriaConNominados[];
 };
@@ -35,8 +42,6 @@ function Votacion() {
   const [paso, setPaso] = useState<Paso>("inicio");
   const [elegidos, setElegidos] = useState<Record<string, number>>({});
   const [enviando, setEnviando] = useState(false);
-  const audio = useRef<HTMLAudioElement | null>(null);
-  const [sonando, setSonando] = useState(false);
 
   const cargar = useCallback(async () => {
     try {
@@ -89,15 +94,6 @@ function Votacion() {
     return <Aviso titulo="Todavía no hay nominados" texto="Los admins tienen que cargar las categorías desde el panel." />;
   }
 
-  const musica = (prender?: boolean) => {
-    const a = audio.current;
-    if (!a) return;
-    const quiero = prender ?? !sonando;
-    if (quiero) a.play().catch(() => {});
-    else a.pause();
-    setSonando(quiero);
-  };
-
   const enviar = async () => {
     setEnviando(true);
     setError(null);
@@ -117,49 +113,51 @@ function Votacion() {
 
   return (
     <>
-      <audio ref={audio} src="/himno-gay.mp3" loop preload="none" />
-      {(paso === "resumen" || paso === "listo") && (
-        <BotonMusica sonando={sonando} onClick={() => musica()} className="fixed bottom-5 right-5 z-40" />
-      )}
 
       {paso !== "inicio" && paso !== "listo" && (
         <Progreso cats={cats} elegidos={elegidos} actual={paso} irA={setPaso} />
       )}
 
       {paso === "inicio" && (
-        <section className="pt-10 sm:pt-16 aparecer">
-          <h1 className="disco text-[clamp(3rem,9vw,6rem)] holo max-w-3xl">Llegó la hora de votar</h1>
-          <p className="mt-6 text-xl max-w-2xl text-crema/85">
+        <section className="pt-10 sm:pt-16">
+          <h1 className="disco text-[clamp(3rem,9vw,6rem)] max-w-3xl leading-[1.02]">
+            <TituloAnimado texto="Llegó la hora de votar" />
+          </h1>
+          <p className="mt-6 text-xl max-w-2xl text-crema/85 aparecer" style={{ animationDelay: "0.5s" }}>
             Son {cats.length} categorías. Elegí uno por categoría; podés saltear las que quieras y cambiar tus votos
             hasta que se cierre la votación.
           </p>
+          {estado.config.cuentaRegresiva && estado.config.fechaGala && (
+            <div className="mt-8 max-w-xl aparecer" style={{ animationDelay: "0.6s" }}>
+              <CuentaRegresiva fechaGala={estado.config.fechaGala} cierreVotacion={estado.config.cierreVotacion} />
+            </div>
+          )}
           {yaVoto && (
-            <p className="mt-4 text-oro font-semibold">
+            <p className="mt-4 text-oro font-semibold aparecer" style={{ animationDelay: "0.65s" }}>
               Ya votaste en {Object.keys(estado.misVotos).length} de {cats.length}. Si entrás, arrancás con tus votos
               anteriores.
             </p>
           )}
-          <div className="mt-10 flex flex-wrap gap-3">
-            <button
-              className="btn btn-chicle text-lg"
-              onClick={() => {
-                setPaso(0);
-                musica(true);
-              }}
-            >
+          <div className="mt-10 flex flex-wrap gap-3 aparecer" style={{ animationDelay: "0.7s" }}>
+            <button className="btn btn-chicle brillo-boton text-lg" onClick={() => setPaso(0)}>
               {yaVoto ? "Revisar mis votos" : "Empezar a votar"}
             </button>
           </div>
-          <ul className="mt-14 grid sm:grid-cols-2 gap-x-10 gap-y-3 max-w-3xl">
+          <ul className="mt-14 grid sm:grid-cols-2 gap-x-10 gap-y-2 max-w-3xl">
             {cats.map((c, i) => (
-              <li key={c.id} className="flex items-center gap-3 text-lg">
+              <li
+                key={c.id}
+                className="fila-cat aparecer flex items-center gap-3 text-lg rounded-xl px-2 py-1.5 -mx-2"
+                style={{ animationDelay: `${0.8 + i * 0.07}s`, ["--c" as string]: COLORES_ORGULLO[i % 6] }}
+              >
                 <span className="w-3 h-8 rounded-full" style={{ background: COLORES_ORGULLO[i % 6] }} aria-hidden />
-                <span aria-hidden>{c.emoji}</span>
+                <span aria-hidden className="emoji-baila inline-block">{c.emoji}</span>
                 <span>{c.titulo}</span>
                 <span className="text-lila text-sm ml-auto">{c.nominados.length} {c.nominados.length === 1 ? "nominado" : "nominados"}</span>
               </li>
             ))}
           </ul>
+          <CintaPutoms />
         </section>
       )}
 
@@ -188,7 +186,6 @@ function Votacion() {
           <button className="btn btn-fantasma" onClick={() => setPaso(paso === 0 ? "inicio" : paso - 1)}>
             Atrás
           </button>
-          <BotonMusica sonando={sonando} onClick={() => musica()} />
           <span className="text-lila text-sm hidden sm:inline">
             {elegidos[cats[paso].id] ? "Elegido. Tocalo de nuevo para sacarlo." : "Tocá una opción para votarla."}
           </span>
@@ -324,10 +321,11 @@ function Categoria({
       </h2>
       {cat.descripcion && <p className="mt-3 text-xl text-crema/80 max-w-2xl">{cat.descripcion}</p>}
       <div className={`mt-10 grid gap-5 ${muchas ? "md:grid-cols-2 lg:grid-cols-3" : "md:grid-cols-2"}`}>
-        {cat.nominados.map((n) => (
+        {cat.nominados.map((n, k) => (
           <TarjetaNominado
             key={n.id}
             n={n}
+            retraso={0.15 + k * 0.08}
             color={color}
             elegido={elegido === n.id}
             onElegir={(e) => onElegir(n.id, e)}
@@ -338,15 +336,43 @@ function Categoria({
   );
 }
 
-function BotonMusica({ sonando, onClick, className = "" }: { sonando: boolean; onClick: () => void; className?: string }) {
+/** Título que entra palabra por palabra, con un rebote */
+function TituloAnimado({ texto }: { texto: string }) {
   return (
-    <button
-      onClick={onClick}
-      className={`w-12 h-12 shrink-0 rounded-full bg-terciopelo border-2 border-chicle/60 text-xl grid place-items-center hover:scale-105 transition-transform ${className}`}
-      aria-label={sonando ? "Pausar el himno" : "Poner el himno"}
-      title={sonando ? "Pausar el himno" : "Poner el himno"}
-    >
-      <span aria-hidden>{sonando ? "🔊" : "🔈"}</span>
-    </button>
+    <>
+      {texto.split(" ").map((p, i) => (
+        // El degradé va adentro de cada palabra: con la animación, el del título entero no se ve
+        <span key={i} className="palabra-entra inline-block mr-[0.25em]" style={{ animationDelay: `${0.08 + i * 0.09}s` }}>
+          <span className="holo">{p}</span>
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** Cinta que pasa con las frases ganadoras de cada mes */
+function CintaPutoms() {
+  const [frases, setFrases] = useState<{ texto: string; nombre: string }[]>([]);
+  useEffect(() => {
+    pedir<{ ganadores: { nombre: string; descripcion: string }[] }>(`/api/putoms?anio=${new Date().getFullYear()}`)
+      .then((d) => setFrases(d.ganadores.map((g) => ({ texto: fraseEnUnaLinea(g.descripcion), nombre: g.nombre }))))
+      .catch(() => {});
+  }, []);
+  if (frases.length < 2) return null;
+  const items = [...frases, ...frases];
+  return (
+    <div className="cinta mt-16 -mx-4 sm:-mx-6 aparecer" style={{ animationDelay: "1.2s" }} aria-label="Frases ganadoras de cada mes">
+      <div className="cinta-pista" style={{ animationDuration: `${frases.length * 7}s` }}>
+        {items.map((f, i) => (
+          <span key={i} className="cinta-item" aria-hidden={i >= frases.length}>
+            <span className="text-crema">“{f.texto}”</span>
+            <span className="font-extrabold" style={{ color: FRANJA_CLARA[i % 6] }}>
+              {f.nombre}
+            </span>
+            <span className="text-chicle" aria-hidden>✦</span>
+          </span>
+        ))}
+      </div>
+    </div>
   );
 }

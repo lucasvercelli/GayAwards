@@ -457,6 +457,9 @@ function Resumen({
           Ver de nuevo
         </button>
       </div>
+      <p className="mt-4 text-sm text-lila">
+        ¿La querés mostrar en el grupo? Escribí <code className="text-chicle">/tu_anio</code> en Discord y el bot la publica.
+      </p>
       {admin && (
         <div className="mt-6 text-sm text-lila">
           {!admin.publicado && <p className="text-oro">Vista de admin: Tu año todavía no está publicado.</p>}

@@ -9,6 +9,8 @@ import { Aviso } from "@/components/Aviso";
 import { COLORES_ORGULLO, FRANJA_CLARA, pedir } from "@/lib/cliente";
 import type { CategoriaResultado, FilaResultado } from "@/lib/datos";
 import { despertarAudio, fanfarria, platillo, redoble, tin, whoosh } from "@/lib/sonidos";
+import { callar, hablar, hayVoz } from "@/lib/voz";
+import { fraseEnUnaLinea } from "@/lib/frase";
 import { Frase } from "@/components/Frase";
 import { esFraseNominado } from "@/lib/frase";
 
@@ -107,6 +109,26 @@ function Escenario({ cats, anio, apertura }: { cats: CategoriaResultado[]; anio:
     return 0;
   });
   const [sonido, setSonido] = useState(true);
+  // Leer las frases en voz alta: apagado salvo que lo prendan (se recuerda en esta compu)
+  const [voz, setVoz] = useState(() => {
+    try {
+      return localStorage.getItem("gala-voz") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const cambiarVoz = useCallback(() => {
+    setVoz((v) => {
+      try {
+        localStorage.setItem("gala-voz", v ? "0" : "1");
+      } catch {
+        /* sin almacenamiento */
+      }
+      if (v) callar();
+      return !v;
+    });
+  }, []);
+  const leer = sonido && voz;
   const [cursor, setCursor] = useState(true);
   const [fase, setFase] = useState<Fase>("");
   const revelacion = useRef<{ fase: "espera" | "girando" | "ganador"; iniciar: () => void; saltar: () => void } | null>(null);
@@ -129,6 +151,7 @@ function Escenario({ cats, anio, apertura }: { cats: CategoriaResultado[]; anio:
   useEffect(() => {
     confetti.reset(); // cada pantalla arranca limpia
     if (paso.tipo === "categoria" && sonido) whoosh();
+    return () => callar(); // al cambiar de pantalla se corta lo que se estaba leyendo
   }, [i, paso.tipo, sonido]);
 
   // Los controles se esconden solos a los 3 segundos
@@ -167,12 +190,13 @@ function Escenario({ cats, anio, apertura }: { cats: CategoriaResultado[]; anio:
         anterior();
       } else if (e.key === "f" || e.key === "F") pantallaCompleta();
       else if (e.key === "m" || e.key === "M") setSonido((s) => !s);
+      else if (e.key === "v" || e.key === "V") cambiarVoz();
       else if (e.key === "Home") setI(0);
       else if (e.key === "End") setI(pasos.length - 1);
     };
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
-  }, [siguiente, anterior, pantallaCompleta, pasos.length]);
+  }, [siguiente, anterior, pantallaCompleta, pasos.length, cambiarVoz]);
 
   const moverMouse = () => {
     setCursor(true);
@@ -197,9 +221,9 @@ function Escenario({ cats, anio, apertura }: { cats: CategoriaResultado[]; anio:
         {paso.tipo === "numeros" && apertura && <Numeros a={apertura} sonido={sonido} />}
         {paso.tipo === "meses" && apertura?.porMes && <Meses a={apertura} porMes={apertura.porMes} sonido={sonido} />}
         {paso.tipo === "categoria" && <Categoria cat={paso.cat} n={paso.n} total={cats.length} claro={claro} />}
-        {paso.tipo === "nominados" && <Nominados cat={paso.cat} claro={claro} sonido={sonido} />}
+        {paso.tipo === "nominados" && <Nominados cat={paso.cat} claro={claro} sonido={sonido} leer={leer} />}
         {paso.tipo === "revelacion" && (
-          <Revelacion cat={paso.cat} claro={claro} sonido={sonido} controlRef={revelacion} onFase={setFase} />
+          <Revelacion cat={paso.cat} claro={claro} sonido={sonido} leer={leer} controlRef={revelacion} onFase={setFase} />
         )}
         {paso.tipo === "resultados" && <Resultados cat={paso.cat} claro={claro} />}
         {paso.tipo === "final" && <Final cats={cats} anio={anio} sonido={sonido} />}
@@ -218,6 +242,8 @@ function Escenario({ cats, anio, apertura }: { cats: CategoriaResultado[]; anio:
         cats={cats}
         sonido={sonido}
         onSonido={() => setSonido((s) => !s)}
+        voz={voz}
+        onVoz={cambiarVoz}
         onIr={setI}
         onAnterior={anterior}
         onSiguiente={siguiente}
@@ -492,7 +518,7 @@ function descripcionSinSpoiler(f: FilaResultado) {
   return esFrase(f) ? f.descripcion : "";
 }
 
-function Nominados({ cat, claro, sonido }: { cat: CategoriaResultado; claro: string; sonido: boolean }) {
+function Nominados({ cat, claro, sonido, leer }: { cat: CategoriaResultado; claro: string; sonido: boolean; leer: boolean }) {
   const lista = cat.resultados;
   const cantidad = lista.length;
   // El orden de aparición no delata al ganador
@@ -504,6 +530,18 @@ function Nominados({ cat, claro, sonido }: { cat: CategoriaResultado; claro: str
     const ts = orden.map((_, k) => setTimeout(() => tin(k), (0.6 + k * paso) * 1000));
     return () => ts.forEach(clearTimeout);
   }, [orden, paso, sonido]);
+
+  // Con "Leer frases" prendido, cuando terminan de aparecer se lee cada frase
+  useEffect(() => {
+    if (!leer) return;
+    const conFrase = orden.filter((f) => esFrase(f));
+    if (!conFrase.length) return;
+    const t = setTimeout(
+      () => hablar(conFrase.map((f) => `${f.nombre}: ${fraseEnUnaLinea(f.descripcion).replace(/ \/ /g, ". ")}`)),
+      (0.9 + orden.length * paso) * 1000
+    );
+    return () => clearTimeout(t);
+  }, [leer, orden, paso]);
 
   const columnas = cantidad <= 3 ? cantidad : cantidad === 4 ? 2 : cantidad <= 6 ? 3 : cantidad <= 12 ? 4 : 5;
   const compacto = cantidad > 8;
@@ -560,16 +598,18 @@ function Revelacion({
   cat,
   claro,
   sonido,
+  leer,
   controlRef,
   onFase,
 }: {
   cat: CategoriaResultado;
   claro: string;
   sonido: boolean;
+  leer: boolean;
   controlRef: React.MutableRefObject<{ fase: "espera" | "girando" | "ganador"; iniciar: () => void; saltar: () => void } | null>;
   onFase: (f: Fase) => void;
 }) {
-  const ganadores = cat.resultados.filter((r) => r.ganador);
+  const ganadores = useMemo(() => cat.resultados.filter((r) => r.ganador), [cat.resultados]);
   const [fase, setFaseLocal] = useState<"espera" | "girando" | "ganador">("espera");
   const [nombre, setNombre] = useState("");
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -586,7 +626,14 @@ function Revelacion({
       setTimeout(fanfarria, 250);
     }
     celebrar();
-  }, [onFase, sonido]);
+    const conFrase = ganadores.filter((g) => esFrase(g));
+    if (leer && conFrase.length) {
+      hablar(
+        conFrase.map((g) => `${g.nombre}: ${fraseEnUnaLinea(g.descripcion).replace(/ \/ /g, ". ")}`),
+        { pausa: 1800 }
+      );
+    }
+  }, [onFase, sonido, leer, ganadores]);
 
   const iniciar = useCallback(() => {
     if (!ganadores.length) {
@@ -826,6 +873,8 @@ function Controles({
   cats,
   sonido,
   onSonido,
+  voz,
+  onVoz,
   onIr,
   onAnterior,
   onSiguiente,
@@ -837,6 +886,8 @@ function Controles({
   cats: CategoriaResultado[];
   sonido: boolean;
   onSonido: () => void;
+  voz: boolean;
+  onVoz: () => void;
   onIr: (i: number) => void;
   onAnterior: () => void;
   onSiguiente: () => void;
@@ -866,11 +917,16 @@ function Controles({
           ))}
         </div>
         <button className={boton} onClick={onSonido}>{sonido ? "🔊 Sonido" : "🔇 Sin sonido"}</button>
+        {hayVoz() && (
+          <button className={`${boton} ${voz ? "bg-chicle/80 hover:bg-chicle text-noche" : ""}`} onClick={onVoz} aria-pressed={voz}>
+            {voz ? "🗣️ Leer frases: sí" : "🗣️ Leer frases: no"}
+          </button>
+        )}
         <button className={boton} onClick={onPantallaCompleta}>Pantalla completa</button>
         <button className={boton} onClick={() => onIr(0)}>Desde el principio</button>
         <Link href="/gala" className={boton}>Salir</Link>
         <p className="basis-full text-xs text-lila">
-          → o espacio: avanzar. ←: volver. F: pantalla completa. M: sonido. También podés hacer click en cualquier parte.
+          → o espacio: avanzar. ←: volver. F: pantalla completa. M: sonido. V: leer las frases en voz alta. También podés hacer click en cualquier parte.
         </p>
       </div>
     </div>

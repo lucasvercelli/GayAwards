@@ -10,7 +10,14 @@ import type { CategoriaConNominados, CategoriaResultado, Nominado } from "@/lib/
 import { fraseEnUnaLinea } from "@/lib/frase";
 
 type Panel = {
-  config: { votacionAbierta: boolean; resultadosPublicos: boolean; tuAnioPublico: boolean };
+  config: {
+    votacionAbierta: boolean;
+    resultadosPublicos: boolean;
+    tuAnioPublico: boolean;
+    cuentaRegresiva: boolean;
+    fechaGala: string | null;
+    cierreVotacion: string | null;
+  };
   resultados: { votantes: number; anio: number; categorias: CategoriaResultado[] };
   categorias: CategoriaConNominados[];
   votantes: { nombre: string; categorias: number; ultimo: number }[];
@@ -162,6 +169,8 @@ function PanelAdmin() {
           onCambiar={(v) => cambiarConfig({ tuAnioPublico: v })}
         />
       </section>
+
+      <CuentaRegresivaAdmin config={p.config} accion={accion} />
 
       {/* Resultados */}
       <section>
@@ -1066,6 +1075,74 @@ function SeccionNombres({ accion }: { accion: Accion }) {
             {texto !== guardado && " · sin guardar"}
           </span>
         </div>
+      </form>
+    </section>
+  );
+}
+
+// "2026-12-20T21:00:00.000Z" -> "2026-12-20T18:00" (hora local, para <input type="datetime-local">)
+function aLocal(iso: string | null) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const z = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`;
+}
+
+function CuentaRegresivaAdmin({ config, accion }: { config: Panel["config"]; accion: Accion }) {
+  const [gala, setGala] = useState(aLocal(config.fechaGala));
+  const [cierre, setCierre] = useState(aLocal(config.cierreVotacion));
+  const guardar = (extra: object, ok: string) =>
+    accion(
+      () =>
+        pedir("/api/admin", {
+          method: "PATCH",
+          body: JSON.stringify({
+            fechaGala: gala ? new Date(gala).toISOString() : null,
+            cierreVotacion: cierre ? new Date(cierre).toISOString() : null,
+            ...extra,
+          }),
+        }),
+      ok
+    );
+  const cambio = gala !== aLocal(config.fechaGala) || cierre !== aLocal(config.cierreVotacion);
+
+  return (
+    <section className="rounded-2xl bg-terciopelo p-5 sm:p-6 grid gap-5 lg:grid-cols-[18rem_1fr] items-start">
+      <Interruptor
+        titulo="Cuenta regresiva"
+        encendido={config.cuentaRegresiva}
+        textoOn="Se ve en el inicio"
+        textoOff="Apagada: no se muestra"
+        onCambiar={(v) => {
+          if (v && !gala) {
+            alert("Primero poné la fecha de la gala.");
+            return;
+          }
+          guardar({ cuentaRegresiva: v }, v ? "Cuenta regresiva prendida" : "Cuenta regresiva apagada");
+        }}
+      />
+      <form
+        className="grid sm:grid-cols-[1fr_1fr_auto] gap-3 items-end"
+        onSubmit={(e) => {
+          e.preventDefault();
+          guardar({}, "Fechas guardadas");
+        }}
+      >
+        <label className="text-sm text-lila grid gap-1">
+          Fecha y hora de la gala
+          <input type="datetime-local" className={campo} value={gala} onChange={(e) => setGala(e.target.value)} />
+        </label>
+        <label className="text-sm text-lila grid gap-1">
+          Se puede votar hasta (opcional)
+          <input type="datetime-local" className={campo} value={cierre} onChange={(e) => setCierre(e.target.value)} />
+        </label>
+        <button className="btn btn-fantasma py-2" disabled={!cambio}>
+          Guardar
+        </button>
+        <p className="sm:col-span-3 text-xs text-lila">
+          En el inicio aparece &quot;Faltan X días para la gala&quot; y hasta cuándo se puede votar. El cierre es solo un
+          aviso: la votación se cierra con el interruptor de arriba. El bot también lo menciona en el aviso diario.
+        </p>
       </form>
     </section>
   );
