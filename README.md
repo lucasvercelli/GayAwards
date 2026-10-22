@@ -28,7 +28,7 @@ Solo los ven los que pueden administrar el servidor.
 | `/cerrar_encuesta` | Anunciar ya los ganadores de encuestas terminadas (igual lo hace solo cada 20 min). |
 | `/estadisticas [año]` | Ranking del año + CSV para Excel. También actualiza la página. |
 | `/recopilar_imagenes [año]` | HTML con todas las imágenes del año. |
-| `/importar_encuestas_viejas [año]` | Carga en la página a los ganadores de las encuestas del bot anterior ("Votá por tu gay favorito del mes"). No escribe en el canal y no duplica. |
+| `/importar_encuestas_viejas [canal] [año] [pregunta] [confirmar]` | Carga en la página a los ganadores de las encuestas mensuales que hicieron antes (a mano o con el bot viejo). Primero muestra una vista previa; con `confirmar: True` lo carga. No escribe en ningún canal y no duplica. |
 
 `mes` acepta `septiembre`, `septiembre 2025`, `9` o `2026-09`.
 
