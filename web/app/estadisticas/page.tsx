@@ -16,6 +16,7 @@ type Datos = {
   menciones: Fila[];
   imagenes: Fila[];
   ganadores: Nominado[];
+  mencionesSoloAdmins?: boolean;
 };
 
 export default function Estadisticas() {
@@ -88,6 +89,7 @@ function Tablero() {
               <div className="franjas absolute right-0 top-0 bottom-0 w-3" aria-hidden>
                 <span /><span /><span /><span /><span /><span />
               </div>
+              {d.mencionesSoloAdmins && <AvisoSoloAdmins />}
               <p className="text-lila text-lg">El más anotado de {d.anio}</p>
               <p className="disco holo text-[clamp(3rem,11vw,7rem)] mt-2 break-words">@{top.usuario}</p>
               <p className="mt-3 text-xl">
@@ -101,21 +103,22 @@ function Tablero() {
               titulo="Los más anotados"
               explicacion="Cuántas veces mencionaron a cada uno en una frase."
               filas={d.menciones}
-              unidad="veces"
+              unidad={["vez", "veces"]}
               colorBase={0}
+              aviso={d.mencionesSoloAdmins ? <AvisoSoloAdmins /> : null}
             />
             <Ranking
               titulo="Los que más anotan"
               explicacion="Mensajes que mandó cada uno al canal. Candidatos a Escritor del Año."
               filas={d.mensajes}
-              unidad="mensajes"
+              unidad={["mensaje", "mensajes"]}
               colorBase={3}
             />
             <Ranking
               titulo="Fotógrafos"
               explicacion="Imágenes y capturas que subió cada uno."
               filas={d.imagenes}
-              unidad="imágenes"
+              unidad={["imagen", "imágenes"]}
               colorBase={4}
             />
             <Meses ganadores={d.ganadores} />
@@ -132,12 +135,14 @@ function Ranking({
   filas,
   unidad,
   colorBase,
+  aviso,
 }: {
   titulo: string;
   explicacion: string;
   filas: Fila[];
-  unidad: string;
+  unidad: [string, string];
   colorBase: number;
+  aviso?: React.ReactNode;
 }) {
   const [todos, setTodos] = useState(false);
   if (!filas.length) return null;
@@ -149,6 +154,7 @@ function Ranking({
         {titulo}
       </h2>
       <p className="text-lila mt-1">{explicacion}</p>
+      {aviso}
       <ol className="mt-6 space-y-3">
         {visibles.map((f, i) => (
           <li key={f.usuario} className="grid grid-cols-[1.75rem_1fr] items-center gap-x-3">
@@ -157,7 +163,7 @@ function Ranking({
               <div className="flex justify-between text-sm mb-1 gap-3">
                 <span className="font-semibold truncate">{f.usuario}</span>
                 <span className="text-lila tabular-nums shrink-0">
-                  {f.cantidad} {unidad}
+                  {f.cantidad} {f.cantidad === 1 ? unidad[0] : unidad[1]}
                 </span>
               </div>
               <div className="h-2.5 rounded-full bg-terciopelo overflow-hidden">
@@ -211,5 +217,13 @@ function Meses({ ganadores }: { ganadores: Nominado[] }) {
         ))}
       </ol>
     </div>
+  );
+}
+
+function AvisoSoloAdmins() {
+  return (
+    <p className="inline-block mb-3 mt-2 text-sm bg-oro/15 border border-oro/40 text-oro rounded-full px-3 py-1">
+      Solo lo ven los admins: es una categoría de la gala.
+    </p>
   );
 }

@@ -10,5 +10,7 @@ export async function GET(req: NextRequest) {
   if (!u) return error("Tenés que iniciar sesión.", 401);
   const anio = Number(req.nextUrl.searchParams.get("anio")) || new Date().getFullYear();
   const [datos, anios] = await Promise.all([leerEstadisticas(anio), aniosConDatos()]);
-  return json({ ...datos, anios });
+  // "El más anotado" es una categoría de la gala: el ranking de menciones solo lo ven los admins
+  if (!u.esAdmin) return json({ ...datos, menciones: [], anios, mencionesSoloAdmins: true });
+  return json({ ...datos, anios, mencionesSoloAdmins: true });
 }
