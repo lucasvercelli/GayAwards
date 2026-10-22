@@ -19,7 +19,7 @@ Si algún mes querés elegir las frases a mano, usá `/generar_encuesta` en Disc
 
 ## Comandos del bot
 
-Solo los ven los que pueden administrar el servidor.
+Solo los pueden usar los IDs de `ADMIN_DISCORD_IDS` (la misma lista que los admins de la página, cargada también en Render). A cualquier otro el bot le contesta que es solo para admins. Para que ni siquiera les aparezcan: Ajustes del servidor → Integraciones → el bot → permitir solo a esos usuarios.
 
 | Comando | Para qué |
 |---|---|
@@ -66,7 +66,7 @@ Las tablas y las categorías iniciales se crean solas la primera vez que alguien
 En el servicio que ya tenías:
 
 - **Start command:** `python bot.py`
-- **Environment:** las de `.env.example` del bot (`DISCORD_TOKEN`, `CANAL_ID`, `WEB_URL`, `BOT_API_KEY`).
+- **Environment:** las de `.env.example` del bot (`DISCORD_TOKEN`, `CANAL_ID`, `WEB_URL`, `BOT_API_KEY`, `ADMIN_DISCORD_IDS`).
 - El plan gratis de Render apaga el servicio si no recibe visitas en 15 minutos. Para que el bot no se duerma, creá un monitor gratis en [UptimeRobot](https://uptimerobot.com) que visite la URL del servicio cada 5 minutos. Si igual se duerme el día 1, no pasa nada: cuando vuelve (hasta el día 7) publica la encuesta pendiente.
 
 ---

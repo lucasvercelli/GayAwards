@@ -47,7 +47,7 @@ function Tablero() {
   if (error) return <Aviso titulo="No se pudieron cargar las estadísticas" texto={error} />;
   if (!d) return <Cargando />;
 
-  const vacio = !d.mensajes.length && !d.menciones.length && !d.ganadores.length;
+  const vacio = !d.mensajes.length && !d.menciones.length && !d.imagenes.length && !d.ganadores.length;
   const top = d.menciones[0];
 
   return (
@@ -113,6 +113,7 @@ function Tablero() {
               filas={d.mensajes}
               unidad={["mensaje", "mensajes"]}
               colorBase={3}
+              aviso={d.mencionesSoloAdmins ? <AvisoSoloAdmins /> : null}
             />
             <Ranking
               titulo="Fotógrafos"
