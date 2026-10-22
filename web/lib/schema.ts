@@ -74,6 +74,19 @@ export const correcciones = sqliteTable("correcciones", {
   actualizadoEn: integer("actualizado_en").notNull(),
 });
 
+// Cambios a mano en los nominados de las categorías automáticas (la fila se identifica por el nombre original)
+export const ajustesAuto = sqliteTable(
+  "ajustes_auto",
+  {
+    categoriaId: text("categoria_id").notNull(),
+    claveFila: text("clave_fila").notNull(),
+    nombre: text("nombre"),
+    descripcion: text("descripcion"),
+    oculto: integer("oculto", { mode: "boolean" }).notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.categoriaId, t.claveFila] })]
+);
+
 // Nombres reales: "onore" (usuario o apodo de Discord) -> "Tomi"
 export const apodos = sqliteTable("apodos", {
   clave: text("clave").primaryKey(),

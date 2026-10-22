@@ -129,6 +129,14 @@ const COLUMNAS_NUEVAS = [
     actualizado_en INTEGER NOT NULL
   )`,
   "CREATE TABLE IF NOT EXISTS apodos (clave TEXT PRIMARY KEY, nombre TEXT NOT NULL)",
+  `CREATE TABLE IF NOT EXISTS ajustes_auto (
+    categoria_id TEXT NOT NULL,
+    clave_fila TEXT NOT NULL,
+    nombre TEXT,
+    descripcion TEXT,
+    oculto INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (categoria_id, clave_fila)
+  )`,
 ];
 
 // Categorías que calcula el bot. Se crean una sola vez (si las borrás, no vuelven).

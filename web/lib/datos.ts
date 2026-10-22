@@ -129,12 +129,13 @@ export async function resultados() {
       }
 
       if (c.tipo === "automatica") {
-        const { filas, pendiente } = await filasAutomaticas(c.clave, anio);
+        const { filas, pendiente, ocultos } = await filasAutomaticas(c.clave, anio, c.id);
         const max = filas[0]?.valor ?? 0;
         return {
           ...base,
           totalVotos: 0,
           pendiente: pendiente ?? null,
+          ocultos: ocultos ?? 0,
           resultados: filas.map((f) => ({
             id: f.id,
             categoriaId: c.id,
@@ -152,6 +153,8 @@ export async function resultados() {
             votos: f.valor,
             porcentaje: max ? Math.round((f.valor / max) * 100) : 0,
             detalle: f.detalle,
+            claveFila: f.claveFila,
+            editado: f.editado,
             ganador: max > 0 && f.valor === max,
           })),
         };

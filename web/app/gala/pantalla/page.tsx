@@ -9,6 +9,8 @@ import { Aviso } from "@/components/Aviso";
 import { COLORES_ORGULLO, FRANJA_CLARA, pedir } from "@/lib/cliente";
 import type { CategoriaResultado, FilaResultado } from "@/lib/datos";
 import { despertarAudio, fanfarria, platillo, redoble, tin, whoosh } from "@/lib/sonidos";
+import { Frase } from "@/components/Frase";
+import { esFraseNominado } from "@/lib/frase";
 
 type Datos = { publicados: boolean; votantes?: number; anio?: number; categorias?: CategoriaResultado[] };
 
@@ -348,7 +350,7 @@ function Categoria({ cat, n, total, claro }: { cat: CategoriaResultado; n: numbe
 
 /* ---------------- Nominados ---------------- */
 function esFrase(f: FilaResultado) {
-  return f.origen === "mensual" || (f.origen === "automatica" && Boolean(f.discordUrl) && f.descripcion.length > 0 && !/^\d/.test(f.descripcion));
+  return esFraseNominado(f);
 }
 
 // En los nominados no se muestran datos (cantidades, rachas): si no, se sabe quién gana antes del sobre.
@@ -396,7 +398,7 @@ function Nominados({ cat, claro, sonido }: { cat: CategoriaResultado; claro: str
             </p>
             {descripcionSinSpoiler(f) && (
               <p className={`text-crema/90 leading-snug ${compacto ? "text-[2.1vh] line-clamp-2" : "text-[2.9vh] line-clamp-3"}`}>
-                {esFrase(f) ? `“${f.descripcion}”` : f.descripcion}
+                {esFrase(f) ? <Frase texto={f.descripcion} comentario={false} /> : f.descripcion}
               </p>
             )}
           </li>
@@ -562,7 +564,7 @@ function Revelacion({
                   </p>
                   {!muchos && g.descripcion && (
                     <p className="mt-[2vh] text-crema leading-snug text-[2.8vh] line-clamp-4">
-                      {esFrase(g) ? `“${g.descripcion}”` : g.descripcion}
+                      {esFrase(g) ? <Frase texto={g.descripcion} /> : g.descripcion}
                     </p>
                   )}
                 </li>
@@ -582,7 +584,7 @@ function Revelacion({
                       g.descripcion.length > 70 ? "text-[3.4vh] max-w-[60vw]" : "text-[4.6vh] max-w-[70vw]"
                     }`}
                   >
-                    {esFrase(g) ? `“${g.descripcion}”` : g.descripcion}
+                    {esFrase(g) ? <Frase texto={g.descripcion} /> : g.descripcion}
                   </p>
                 )}
               </div>

@@ -1,6 +1,7 @@
 "use client";
 import type { Nominado } from "@/lib/datos";
 import { nombreMes } from "@/lib/cliente";
+import { Frase } from "@/components/Frase";
 
 /** Una frase o una persona, lista para elegir */
 export function TarjetaNominado({
@@ -59,7 +60,7 @@ export function TarjetaNominado({
             <p className="font-bold mb-1" style={{ color }}>
               {n.nombre}
             </p>
-            <p className="text-xl leading-snug">{n.descripcion}</p>
+            <p className="text-xl leading-snug"><Frase texto={n.descripcion} colorNombre={color} /></p>
           </div>
           <Detalles n={n} />
         </>

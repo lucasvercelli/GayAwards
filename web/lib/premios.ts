@@ -1,7 +1,7 @@
 import { normalClave } from "@/lib/nombres";
 import { eq } from "drizzle-orm";
 import { db, dbLista } from "./db";
-import { config, estadisticas } from "./schema";
+import { ajustesAuto, config, estadisticas } from "./schema";
 
 /** Año de la edición: la gala de enero/febrero es del año anterior */
 export function anioEdicion(fecha = new Date()) {
@@ -60,6 +60,8 @@ export type FilaAutomatica = {
   discordUrl: string | null;
   valor: number;
   detalle: string;
+  claveFila: string;
+  editado: boolean;
 };
 
 export const NOMINADOS_AUTOMATICOS = 6;
@@ -76,9 +78,13 @@ async function rankingDe(anio: number, tipo: string) {
  * Nominados y valores de una categoría automática (los 6 primeros, una vez cada persona).
  * `pendiente` explica por qué todavía no se puede calcular (por ejemplo Revelación el primer año).
  */
-export async function filasAutomaticas(clave: string | null, anio: number): Promise<{ filas: FilaAutomatica[]; pendiente?: string }> {
+export async function filasAutomaticas(
+  clave: string | null,
+  anio: number,
+  categoriaId?: string
+): Promise<{ filas: FilaAutomatica[]; pendiente?: string; ocultos?: number }> {
   const p = await leerPremios(anio);
-  let filas: Omit<FilaAutomatica, "id" | "emoji">[] = [];
+  let filas: Omit<FilaAutomatica, "id" | "emoji" | "claveFila" | "editado">[] = [];
 
   switch (clave) {
     case "stalker":
@@ -163,9 +169,28 @@ export async function filasAutomaticas(clave: string | null, anio: number): Prom
     vistos.add(k);
     return true;
   });
-  const top = unicas.slice(0, NOMINADOS_AUTOMATICOS).map((f, i) => ({ ...f, id: -(i + 1), emoji: "🏅" }));
-  if (!top.length) return { filas: [], pendiente: "Todavía no hay datos: el bot los sube todos los días a las 5:00 (o con /estadisticas)." };
-  return { filas: top };
+  // Cambios hechos a mano en Admin: sacar a alguien o corregir el nombre o el texto
+  const ajustes = categoriaId
+    ? await db.select().from(ajustesAuto).where(eq(ajustesAuto.categoriaId, categoriaId))
+    : [];
+  const porClave = new Map(ajustes.map((a) => [a.claveFila, a]));
+  const visibles = unicas
+    .map((f) => ({ ...f, claveFila: normalClave(f.nombre) }))
+    .filter((f) => !porClave.get(f.claveFila)?.oculto);
+  const ocultos = unicas.length - visibles.length;
+  const top = visibles.slice(0, NOMINADOS_AUTOMATICOS).map((f, i) => {
+    const a = porClave.get(f.claveFila);
+    return {
+      ...f,
+      nombre: a?.nombre || f.nombre,
+      descripcion: a?.descripcion ?? f.descripcion,
+      editado: Boolean(a && (a.nombre || a.descripcion !== null)),
+      id: -(i + 1),
+      emoji: "🏅",
+    };
+  });
+  if (!top.length) return { filas: [], ocultos, pendiente: ocultos ? "Sacaron a todos los nominados." : "Todavía no hay datos: el bot los sube todos los días a las 5:00 (o con /estadisticas)." };
+  return { filas: top, ocultos };
 }
 
 function fechaCorta(iso: string) {

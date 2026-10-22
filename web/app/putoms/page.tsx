@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { Cargando, Marco } from "@/components/Marco";
 import { Entrada } from "@/components/Entrada";
 import { Aviso } from "@/components/Aviso";
+import { Frase } from "@/components/Frase";
+import { partesFrase } from "@/lib/frase";
 import { COLORES_ORGULLO, FRANJA_CLARA, pedir } from "@/lib/cliente";
 
 type Ganador = { id: number; nombre: string; descripcion: string; mes: string | null; discordUrl: string | null };
@@ -112,13 +114,7 @@ function Calendario() {
                     {ganadores.map((g) => (
                       <figure key={g.id} className="flex flex-col gap-3">
                         <blockquote className={`font-semibold leading-snug text-balance ${tamano(g.descripcion, varias)}`}>
-                          <span className="disco mr-0.5 select-none" style={{ color: claro }} aria-hidden>
-                            “
-                          </span>
-                          {g.descripcion}
-                          <span className="disco select-none" style={{ color: claro }} aria-hidden>
-                            ”
-                          </span>
+                          <TextoMes texto={g.descripcion} claro={claro} />
                         </blockquote>
                         {varias && <Firma g={g} claro={claro} />}
                       </figure>
@@ -206,5 +202,24 @@ function Firma({ g, claro }: { g: Ganador; claro: string }) {
         </a>
       )}
     </div>
+  );
+}
+
+// Frase común con comillas de color; los diálogos, una línea por persona
+function TextoMes({ texto, claro }: { texto: string; claro: string }) {
+  const p = partesFrase(texto);
+  const l = p.lineas[0];
+  if (p.lineas.length > 1 || p.contexto || l.quien) return <Frase texto={texto} colorNombre={claro} />;
+  return (
+    <>
+      <span className="disco mr-0.5 select-none" style={{ color: claro }} aria-hidden>
+        “
+      </span>
+      {l.dice}
+      <span className="disco select-none" style={{ color: claro }} aria-hidden>
+        ”
+      </span>
+      {l.comentario && <span className="block mt-2 text-base font-normal italic text-crema/70">{l.comentario}</span>}
+    </>
   );
 }

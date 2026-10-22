@@ -7,6 +7,7 @@ import { Entrada } from "@/components/Entrada";
 import { Aviso } from "@/components/Aviso";
 import { COLORES_ORGULLO, FRANJA_CLARA, nombreMes, pedir } from "@/lib/cliente";
 import type { Nominado } from "@/lib/datos";
+import { fraseEnUnaLinea } from "@/lib/frase";
 
 type Fila = { usuario: string; cantidad: number };
 type Datos = {
@@ -222,7 +223,7 @@ function Meses({ ganadores }: { ganadores: Nominado[] }) {
               <span className="font-bold" style={{ color: FRANJA_CLARA[i % 6] }}>
                 {g.nombre}:
               </span>{" "}
-              {g.descripcion}
+              {fraseEnUnaLinea(g.descripcion)}
             </p>
             {g.votosEncuesta ? <p className="text-sm text-lila mt-1">{g.votosEncuesta} votos</p> : null}
           </li>

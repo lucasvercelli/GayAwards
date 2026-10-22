@@ -7,6 +7,7 @@ import { Entrada } from "@/components/Entrada";
 import { Aviso } from "@/components/Aviso";
 import { COLORES_ORGULLO, FRANJA_CLARA, nombreMes, pedir } from "@/lib/cliente";
 import type { CategoriaConNominados, CategoriaResultado, Nominado } from "@/lib/datos";
+import { fraseEnUnaLinea } from "@/lib/frase";
 
 type Panel = {
   config: { votacionAbierta: boolean; resultadosPublicos: boolean; tuAnioPublico: boolean };
@@ -182,7 +183,7 @@ function PanelAdmin() {
                   <li key={f.id} className="text-sm">
                     <div className="flex justify-between gap-3">
                       <span className={`truncate ${f.ganador ? "text-oro font-semibold" : ""}`}>
-                        {f.origen === "mensual" ? `${f.nombre}: ${f.descripcion}` : f.nombre}
+                        {f.origen === "mensual" ? `${f.nombre}: ${fraseEnUnaLinea(f.descripcion)}` : f.nombre}
                       </span>
                       <span className="text-lila shrink-0">{f.votos}</span>
                     </div>
@@ -450,7 +451,7 @@ function EditorCategoria({
           )}
 
           {cat.tipo === "automatica" ? (
-            <VistaAutomatica resultado={resultado} anio={anio} />
+            <VistaAutomatica resultado={resultado} anio={anio} categoriaId={cat.id} accion={accion} />
           ) : (
             <>
               {cat.tipo === "jurado" && (
@@ -473,27 +474,137 @@ function EditorCategoria({
   );
 }
 
-function VistaAutomatica({ resultado, anio }: { resultado?: CategoriaResultado; anio: number }) {
+function VistaAutomatica({
+  resultado,
+  anio,
+  categoriaId,
+  accion,
+}: {
+  resultado?: CategoriaResultado;
+  anio: number;
+  categoriaId: string;
+  accion: Accion;
+}) {
   if (!resultado) return null;
+  const ocultos = "ocultos" in resultado ? Number(resultado.ocultos ?? 0) : 0;
+  const mostrarTodos = ocultos > 0 && (
+    <button
+      className="text-sm underline text-lila hover:text-crema"
+      onClick={() =>
+        accion(() => pedir("/api/admin/ajustes", { method: "DELETE", body: JSON.stringify({ categoriaId }) }), "Volvieron todos")
+      }
+    >
+      Volver a mostrar {ocultos === 1 ? "al que sacaron" : `a los ${ocultos} que sacaron`}
+    </button>
+  );
   if (!resultado.resultados.length) {
-    return <p className="text-sm text-lila">{("pendiente" in resultado && resultado.pendiente) || "Todavía no hay datos."}</p>;
+    return (
+      <div className="space-y-2">
+        <p className="text-sm text-lila">{("pendiente" in resultado && resultado.pendiente) || "Todavía no hay datos."}</p>
+        {mostrarTodos}
+      </div>
+    );
   }
   return (
     <div>
-      <p className="text-sm text-lila mb-2">
-        Nominados de {anio} según los datos del bot (se actualiza todos los días). En la gala gana el primero.
+      <p className="text-sm text-lila mb-3">
+        Nominados de {anio} según los datos del bot (se actualiza todos los días). En la gala gana el primero. Pueden
+        corregir el nombre o el texto, o sacar a alguien: entra el siguiente.
       </p>
-      <ol className="space-y-2">
+      <ol className="divide-y divide-lila/10">
         {resultado.resultados.map((r, i) => (
-          <li key={r.id} className="flex gap-3 items-baseline">
-            <span className="text-lila text-sm w-5 text-right">{i + 1}</span>
-            <span className={`font-bold ${r.ganador ? "text-oro" : ""}`}>{r.nombre}</span>
-            <span className="text-sm text-crema/75 truncate">{r.descripcion}</span>
-            <span className="text-sm text-lila ml-auto shrink-0">{r.detalle}</span>
-          </li>
+          <FilaAutomatica key={r.id} r={r} puesto={i + 1} categoriaId={categoriaId} accion={accion} />
         ))}
       </ol>
+      <div className="mt-3">{mostrarTodos}</div>
     </div>
+  );
+}
+
+function FilaAutomatica({
+  r,
+  puesto,
+  categoriaId,
+  accion,
+}: {
+  r: CategoriaResultado["resultados"][number];
+  puesto: number;
+  categoriaId: string;
+  accion: Accion;
+}) {
+  const claveFila = "claveFila" in r ? String(r.claveFila) : "";
+  const editado = "editado" in r && Boolean(r.editado);
+  const [editando, setEditando] = useState(false);
+  const [f, setF] = useState({ nombre: r.nombre, descripcion: r.descripcion });
+  const ajustar = (cuerpo: object, ok: string) =>
+    accion(() => pedir("/api/admin/ajustes", { method: "POST", body: JSON.stringify({ categoriaId, claveFila, ...cuerpo }) }), ok);
+
+  if (editando) {
+    return (
+      <li className="py-3">
+        <form
+          className="grid gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            ajustar({ nombre: f.nombre, descripcion: f.descripcion }, "Nominado corregido").then(() => setEditando(false));
+          }}
+        >
+          <input className={campo} value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} aria-label="Nombre" />
+          <textarea
+            className={`${campo} min-h-20`}
+            value={f.descripcion}
+            onChange={(e) => setF({ ...f, descripcion: e.target.value })}
+            aria-label="Texto"
+          />
+          <p className="text-xs text-lila">
+            Para un diálogo, una persona por renglón: <code>@Laucha : frase</code>. Lo que va después de las comillas se
+            muestra como comentario.
+          </p>
+          <div className="flex gap-3">
+            <button className="btn btn-chicle py-2">Guardar</button>
+            <button type="button" className="btn btn-fantasma py-2" onClick={() => setEditando(false)}>
+              Cancelar
+            </button>
+          </div>
+        </form>
+      </li>
+    );
+  }
+
+  return (
+    <li className="py-3 flex gap-3 items-start">
+      <span className="text-lila text-sm w-5 text-right pt-0.5">{puesto}</span>
+      <div className="min-w-0 flex-1">
+        <p>
+          <span className={`font-bold ${r.ganador ? "text-oro" : ""}`}>{r.nombre}</span>
+          <span className="text-sm text-lila ml-3">{r.detalle}</span>
+          {editado && <span className="text-xs text-oro ml-3">editado</span>}
+        </p>
+        <p className="text-sm text-crema/75 line-clamp-2">{fraseEnUnaLinea(r.descripcion)}</p>
+      </div>
+      <div className="flex flex-wrap justify-end gap-x-4 gap-y-1 shrink-0 text-sm">
+        <button
+          className="text-lila hover:text-crema"
+          onClick={() => {
+            setF({ nombre: r.nombre, descripcion: r.descripcion });
+            setEditando(true);
+          }}
+        >
+          Editar
+        </button>
+        {editado && (
+          <button
+            className="text-lila hover:text-crema"
+            onClick={() => ajustar({ nombre: null, descripcion: null }, "Volvió al original")}
+          >
+            Original
+          </button>
+        )}
+        <button className="text-lila hover:text-rojo" onClick={() => ajustar({ oculto: true }, `Sacaste a ${r.nombre}`)}>
+          Sacar
+        </button>
+      </div>
+    </li>
   );
 }
 

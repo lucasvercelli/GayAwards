@@ -7,6 +7,8 @@ import { Entrada } from "@/components/Entrada";
 import { Aviso } from "@/components/Aviso";
 import { COLORES_ORGULLO, FRANJA_CLARA, confetiGanador, pedir } from "@/lib/cliente";
 import type { Nominado } from "@/lib/datos";
+import { Frase } from "@/components/Frase";
+import { esFraseNominado, fraseEnUnaLinea } from "@/lib/frase";
 
 type Fila = Nominado & { votos: number; porcentaje: number; ganador: boolean; detalle?: string };
 type Cat = { id: string; titulo: string; emoji: string; descripcion: string; tipo: string; totalVotos: number; resultados: Fila[] };
@@ -24,7 +26,7 @@ export default function Gala() {
 }
 
 function etiqueta(n: Nominado) {
-  return n.origen === "mensual" ? `${n.nombre}: ${n.descripcion}` : n.nombre;
+  return n.origen === "mensual" ? `${n.nombre}: ${fraseEnUnaLinea(n.descripcion)}` : n.nombre;
 }
 
 function Escenario() {
@@ -179,8 +181,11 @@ function Revelacion({
                   <div key={g.id} className="mb-3">
                     <p className="text-6xl mb-3" aria-hidden>{ganadores.length > 1 ? "🤝" : "👑"}</p>
                     <p className="disco holo text-4xl sm:text-6xl">{g.nombre}</p>
-                    {g.origen === "mensual" && <p className="mt-3 text-2xl text-crema">“{g.descripcion}”</p>}
-                    {g.origen === "automatica" && <p className="mt-3 text-xl text-crema/90">{g.descripcion}</p>}
+                    {esFraseNominado(g) ? (
+                      <p className="mt-3 text-2xl text-crema"><Frase texto={g.descripcion} /></p>
+                    ) : (
+                      g.origen === "automatica" && <p className="mt-3 text-xl text-crema/90">{g.descripcion}</p>
+                    )}
                   </div>
                 ))}
                 <p className="text-lila mt-2">

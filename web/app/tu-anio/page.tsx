@@ -8,6 +8,7 @@ import { Entrada } from "@/components/Entrada";
 import { Aviso } from "@/components/Aviso";
 import { COLORES_ORGULLO, FRANJA_CLARA, confetiGanador, nombreMes, pedir } from "@/lib/cliente";
 import type { Persona } from "@/lib/premios";
+import { Frase } from "@/components/Frase";
 
 type Datos = {
   publicado: boolean;
@@ -170,7 +171,7 @@ function armar(d: Required<Datos>): Historia[] {
             className={`disco mt-6 leading-[1.08] entra-grande break-words ${tamanoFrase(ft.texto)}`}
             style={{ animationDelay: "0.3s" }}
           >
-            “{ft.texto}”
+            <Frase texto={ft.texto} />
           </blockquote>
           <p className="mt-8 text-xl text-crema/90 entra" style={{ animationDelay: "1s" }}>
             La anotó {ft.autor} y tuvo {ft.reacciones} {ft.reacciones === 1 ? "reacción" : "reacciones"}.
@@ -261,7 +262,7 @@ function armar(d: Required<Datos>): Historia[] {
               </p>
               <ul className="mt-3 space-y-2 text-lg">
                 {d.meses.map((m, k) => (
-                  <li key={k}>“{m.frase}”</li>
+                  <li key={k}><Frase texto={m.frase} comentario={false} /></li>
                 ))}
               </ul>
             </div>
@@ -434,7 +435,7 @@ function Resumen({
         <p className="disco text-[clamp(2.6rem,12vw,4rem)] leading-none mt-3 break-words">{p.nombre}</p>
         {p.frase_top && (
           <p className={`mt-4 italic text-crema/90 line-clamp-4 ${p.frase_top.texto.length > 90 ? "text-base" : "text-lg"}`}>
-            “{p.frase_top.texto}”
+            <Frase texto={p.frase_top.texto} comentario={false} />
           </p>
         )}
         <dl className="mt-6 grid grid-cols-2 gap-x-4 gap-y-3">
