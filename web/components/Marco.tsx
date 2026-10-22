@@ -5,7 +5,7 @@ import { signOut, useSession } from "next-auth/react";
 
 const LINKS = [
   { href: "/", texto: "Votar" },
-  { href: "/estadisticas", texto: "Estadísticas" },
+  { href: "/putoms", texto: "Putoms" },
   { href: "/gala", texto: "Gala" },
 ];
 

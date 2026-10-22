@@ -87,7 +87,6 @@ function Detalles({ n }: { n: Nominado }) {
   const partes: React.ReactNode[] = [];
   if (n.mes) partes.push(<span key="m">Ganadora de {nombreMes(n.mes)}</span>);
   if (n.autor) partes.push(<span key="a">anotó {n.autor}</span>);
-  if (n.votosEncuesta) partes.push(<span key="v">{n.votosEncuesta} votos en Discord</span>);
   if (!partes.length && !n.discordUrl) return null;
   return (
     <p className="text-sm text-lila flex flex-wrap gap-x-3 gap-y-1 mt-2">

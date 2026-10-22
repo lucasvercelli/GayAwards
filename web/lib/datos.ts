@@ -166,3 +166,26 @@ export async function aniosConDatos() {
   anios.add(new Date().getFullYear());
   return [...anios].sort((a, b) => b - a);
 }
+
+/** Ganadoras de la encuesta de cada mes de un año (lo que muestra la página Putoms) */
+export async function ganadoresDelAnio(anio: number) {
+  await dbLista();
+  return (
+    await db
+      .select()
+      .from(nominados)
+      .where(and(eq(nominados.origen, "mensual"), sql`substr(${nominados.mes}, 1, 4) = ${String(anio)}`))
+      .orderBy(asc(nominados.mes), asc(nominados.id))
+  ).map(nominadoPublico);
+}
+
+export async function aniosConGanadores() {
+  await dbLista();
+  const filas = await db
+    .selectDistinct({ anio: sql<string>`substr(${nominados.mes}, 1, 4)` })
+    .from(nominados)
+    .where(eq(nominados.origen, "mensual"));
+  const anios = new Set(filas.map((f) => Number(f.anio)).filter(Boolean));
+  anios.add(new Date().getFullYear());
+  return [...anios].sort((a, b) => b - a);
+}

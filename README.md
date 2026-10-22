@@ -5,7 +5,7 @@ Los premios del grupo. Funcionan con dos piezas:
 | Pieza | Qué hace | Dónde corre |
 |---|---|---|
 | **Bot** (carpeta `bot` del escritorio) | Lee el canal de frases. El día 1 de cada mes publica la encuesta con las 10 frases más reaccionadas, anuncia al ganador y lo manda a la página. Sube las estadísticas del año todos los días. | Render |
-| **Página** (`web/`) | Login con Discord (solo miembros del servidor), votación de fin de año, gala para revelar ganadores, estadísticas y panel de admin. | Vercel + Turso |
+| **Página** (`web/`) | Login con Discord (solo miembros del servidor), votación de fin de año, gala para revelar ganadores, Putoms (la frase ganadora de cada mes) y panel de admin. | Vercel + Turso |
 
 ## Cómo funciona el año
 

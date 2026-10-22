@@ -71,13 +71,13 @@ function Votacion() {
             ? "Ya están los resultados. Pasá por la gala para ver quién ganó."
             : yaVoto
               ? "Tus votos quedaron guardados. Los resultados se revelan en la gala."
-              : "Todavía no abrió o ya terminó. Mientras tanto, mirá las estadísticas del año."
+              : "Todavía no abrió o ya terminó. Mientras tanto, mirá los Putoms de cada mes."
         }
         accion={
           estado.config.resultadosPublicos ? (
             <Link href="/gala" className="btn btn-chicle">Ir a la gala</Link>
           ) : (
-            <Link href="/estadisticas" className="btn btn-fantasma">Ver estadísticas</Link>
+            <Link href="/putoms" className="btn btn-fantasma">Ver los Putoms</Link>
           )
         }
       />
@@ -251,8 +251,8 @@ function Votacion() {
             <button className="btn btn-fantasma" onClick={() => setPaso(0)}>
               Cambiar mis votos
             </button>
-            <Link href="/estadisticas" className="btn btn-chicle">
-              Ver estadísticas del año
+            <Link href="/putoms" className="btn btn-chicle">
+              Ver los Putoms
             </Link>
           </div>
         </section>
