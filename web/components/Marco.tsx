@@ -13,7 +13,9 @@ const LINKS = [
 export function Marco({ children, ancho = "max-w-5xl" }: { children: React.ReactNode; ancho?: string }) {
   const { data } = useSession();
   const ruta = usePathname();
-  const links = data?.user?.esAdmin ? [...LINKS, { href: "/admin", texto: "Admin" }] : LINKS;
+  const links = data?.user?.esAdmin
+    ? [...LINKS, { href: "/datos", texto: "Datos" }, { href: "/admin", texto: "Admin" }]
+    : LINKS;
 
   return (
     <div className="min-h-dvh flex flex-col">
