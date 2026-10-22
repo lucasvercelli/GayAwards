@@ -1,3 +1,4 @@
+import { normalClave } from "@/lib/nombres";
 import { eq } from "drizzle-orm";
 import { db, dbLista } from "./db";
 import { config, estadisticas } from "./schema";
@@ -61,6 +62,8 @@ export type FilaAutomatica = {
   detalle: string;
 };
 
+export const NOMINADOS_AUTOMATICOS = 6;
+
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
 async function rankingDe(anio: number, tipo: string) {
@@ -70,7 +73,7 @@ async function rankingDe(anio: number, tipo: string) {
 }
 
 /**
- * Nominados y valores de una categoría automática (los 5 primeros).
+ * Nominados y valores de una categoría automática (los 6 primeros, una vez cada persona).
  * `pendiente` explica por qué todavía no se puede calcular (por ejemplo Revelación el primer año).
  */
 export async function filasAutomaticas(clave: string | null, anio: number): Promise<{ filas: FilaAutomatica[]; pendiente?: string }> {
@@ -152,7 +155,15 @@ export async function filasAutomaticas(clave: string | null, anio: number): Prom
   }
 
   filas.sort((a, b) => b.valor - a.valor);
-  const top = filas.slice(0, 5).map((f, i) => ({ ...f, id: -(i + 1), emoji: "🏅" }));
+  // Cada persona aparece una sola vez (con su mejor marca) y se nominan 6, así la terna queda pareja
+  const vistos = new Set<string>();
+  const unicas = filas.filter((f) => {
+    const k = normalClave(f.nombre);
+    if (vistos.has(k)) return false;
+    vistos.add(k);
+    return true;
+  });
+  const top = unicas.slice(0, NOMINADOS_AUTOMATICOS).map((f, i) => ({ ...f, id: -(i + 1), emoji: "🏅" }));
   if (!top.length) return { filas: [], pendiente: "Todavía no hay datos: el bot los sube todos los días a las 5:00 (o con /estadisticas)." };
   return { filas: top };
 }
