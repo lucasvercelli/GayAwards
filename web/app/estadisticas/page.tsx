@@ -91,7 +91,7 @@ function Tablero() {
               </div>
               {d.mencionesSoloAdmins && <AvisoSoloAdmins />}
               <p className="text-lila text-lg">El más anotado de {d.anio}</p>
-              <p className="disco holo text-[clamp(3rem,11vw,7rem)] mt-2 break-words">@{top.usuario}</p>
+              <p className="disco holo text-[clamp(3rem,11vw,7rem)] mt-2 break-words">{top.usuario}</p>
               <p className="mt-3 text-xl">
                 Lo anotaron <strong className="text-oro">{top.cantidad}</strong> veces. Se lo ganó.
               </p>
@@ -209,7 +209,7 @@ function Meses({ ganadores }: { ganadores: Nominado[] }) {
             <p className="text-sm text-lila capitalize">{nombreMes(g.mes)}</p>
             <p className="text-lg leading-snug mt-1">
               <span className="font-bold" style={{ color: FRANJA_CLARA[i % 6] }}>
-                @{g.nombre}:
+                {g.nombre}:
               </span>{" "}
               {g.descripcion}
             </p>

@@ -23,7 +23,7 @@ export default function Gala() {
 }
 
 function etiqueta(n: Nominado) {
-  return n.origen === "mensual" ? `@${n.nombre}: ${n.descripcion}` : n.nombre;
+  return n.origen === "mensual" ? `${n.nombre}: ${n.descripcion}` : n.nombre;
 }
 
 function Escenario() {
@@ -169,7 +169,7 @@ function Revelacion({
                 {ganadores.map((g) => (
                   <div key={g.id} className="mb-3">
                     <p className="text-6xl mb-3" aria-hidden>{ganadores.length > 1 ? "🤝" : "👑"}</p>
-                    <p className="disco holo text-4xl sm:text-6xl">{g.origen === "mensual" ? `@${g.nombre}` : g.nombre}</p>
+                    <p className="disco holo text-4xl sm:text-6xl">{g.nombre}</p>
                     {g.origen === "mensual" && <p className="mt-3 text-2xl text-crema">“{g.descripcion}”</p>}
                   </div>
                 ))}

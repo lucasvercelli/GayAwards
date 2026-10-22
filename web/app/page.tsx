@@ -216,7 +216,7 @@ function Votacion() {
                     <p className="text-sm text-lila">{c.titulo}</p>
                     {n ? (
                       <p className="text-xl font-bold truncate" style={{ color: FRANJA_CLARA[i % 6] }}>
-                        {n.origen === "mensual" ? `@${n.nombre}: ${n.descripcion}` : n.nombre}
+                        {n.origen === "mensual" ? `${n.nombre}: ${n.descripcion}` : n.nombre}
                       </p>
                     ) : (
                       <p className="text-xl text-crema/50">Sin voto</p>

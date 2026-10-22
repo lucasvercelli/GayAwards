@@ -124,7 +124,7 @@ function PanelAdmin() {
                     <li key={f.id} className="text-sm">
                       <div className="flex justify-between gap-3">
                         <span className={`truncate ${f.ganador ? "text-oro font-semibold" : ""}`}>
-                          {f.origen === "mensual" ? `@${f.nombre}: ${f.descripcion}` : f.nombre}
+                          {f.origen === "mensual" ? `${f.nombre}: ${f.descripcion}` : f.nombre}
                         </span>
                         <span className="text-lila shrink-0">{f.votos}</span>
                       </div>

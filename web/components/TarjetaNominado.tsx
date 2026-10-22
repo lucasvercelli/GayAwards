@@ -57,7 +57,7 @@ export function TarjetaNominado({
         <>
           <div className="burbuja">
             <p className="font-bold mb-1" style={{ color }}>
-              @{n.nombre}
+              {n.nombre}
             </p>
             <p className="text-xl leading-snug">{n.descripcion}</p>
           </div>
