@@ -16,6 +16,7 @@ type Panel = {
     tuAnioPublico: boolean;
     cuentaRegresiva: boolean;
     avisoDiario: boolean;
+    canalAvisos: string | null;
     fechaGala: string | null;
     cierreVotacion: string | null;
   };
@@ -1099,6 +1100,7 @@ function aLocal(iso: string | null) {
 function CuentaRegresivaAdmin({ config, accion }: { config: Panel["config"]; accion: Accion }) {
   const [gala, setGala] = useState(aLocal(config.fechaGala));
   const [cierre, setCierre] = useState(aLocal(config.cierreVotacion));
+  const [canal, setCanal] = useState(config.canalAvisos ?? "");
   const guardar = (extra: object, ok: string) =>
     accion(
       () =>
@@ -1107,12 +1109,14 @@ function CuentaRegresivaAdmin({ config, accion }: { config: Panel["config"]; acc
           body: JSON.stringify({
             fechaGala: gala ? new Date(gala).toISOString() : null,
             cierreVotacion: cierre ? new Date(cierre).toISOString() : null,
+            canalAvisos: canal,
             ...extra,
           }),
         }),
       ok
     );
-  const cambio = gala !== aLocal(config.fechaGala) || cierre !== aLocal(config.cierreVotacion);
+  const cambio =
+    gala !== aLocal(config.fechaGala) || cierre !== aLocal(config.cierreVotacion) || canal !== (config.canalAvisos ?? "");
 
   return (
     <section className="rounded-2xl bg-terciopelo p-5 sm:p-6 grid gap-5 lg:grid-cols-[18rem_1fr] items-start">
@@ -1130,7 +1134,7 @@ function CuentaRegresivaAdmin({ config, accion }: { config: Panel["config"]; acc
         }}
       />
       <form
-        className="grid sm:grid-cols-[1fr_1fr_auto] gap-3 items-end"
+        className="grid sm:grid-cols-2 gap-3 items-end"
         onSubmit={(e) => {
           e.preventDefault();
           guardar({}, "Fechas guardadas");
@@ -1144,12 +1148,17 @@ function CuentaRegresivaAdmin({ config, accion }: { config: Panel["config"]; acc
           Se puede votar hasta (opcional)
           <input type="datetime-local" className={campo} value={cierre} onChange={(e) => setCierre(e.target.value)} />
         </label>
+        <label className="text-sm text-lila grid gap-1">
+          Canal de Discord para el aviso diario
+          <input className={campo} value={canal} onChange={(e) => setCanal(e.target.value)} placeholder="nombre del canal o link" />
+        </label>
         <button className="btn btn-fantasma py-2" disabled={!cambio}>
           Guardar
         </button>
-        <p className="sm:col-span-3 text-xs text-lila">
+        <p className="sm:col-span-2 text-xs text-lila">
           En el inicio aparece &quot;Faltan X días para la gala&quot; y hasta cuándo se puede votar. El cierre es solo un
-          aviso: la votación se cierra con el interruptor de arriba. El bot también lo menciona en el aviso diario.
+          aviso: la votación se cierra con el interruptor de arriba. El aviso diario del bot (interruptor de arriba) va al
+          canal que pongas acá, nunca al de frases; sin canal, no avisa.
         </p>
       </form>
     </section>

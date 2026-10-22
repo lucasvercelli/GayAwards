@@ -11,6 +11,7 @@ export type Config = {
   cuentaRegresiva: boolean;
   // El bot avisa en Discord todos los días (quiénes votaron / cuántos días faltan). Apagado por defecto.
   avisoDiario: boolean;
+  canalAvisos: string | null; // canal de Discord para esos avisos: nombre, link o ID
   fechaGala: string | null; // ISO
   cierreVotacion: string | null; // ISO
 };
@@ -25,6 +26,7 @@ export async function leerConfig(): Promise<Config> {
     tuAnioPublico: m.tu_anio_publico === "1",
     cuentaRegresiva: m.cuenta_regresiva === "1",
     avisoDiario: m.aviso_diario === "1",
+    canalAvisos: m.canal_avisos || null,
     fechaGala: m.fecha_gala || null,
     cierreVotacion: m.cierre_votacion || null,
   };
@@ -48,6 +50,7 @@ export async function guardarConfig(cambios: Partial<Config>) {
   for (const [clave, v] of pares) {
     if (v !== undefined) await guardar(clave, v ? "1" : "0");
   }
+  if (cambios.canalAvisos !== undefined) await guardar("canal_avisos", (cambios.canalAvisos ?? "").trim().slice(0, 200));
   for (const [clave, v] of textos) {
     if (v === undefined) continue;
     const fecha = v ? new Date(v) : null;

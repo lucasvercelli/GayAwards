@@ -24,6 +24,7 @@ export async function GET(req: Request) {
   return json({
     abierta: config.votacionAbierta,
     avisar: config.avisoDiario,
+    canal: config.canalAvisos,
     url: process.env.NEXTAUTH_URL ?? null,
     categorias,
     cierre: config.cierreVotacion,
