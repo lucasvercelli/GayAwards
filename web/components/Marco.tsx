@@ -27,7 +27,7 @@ export function Marco({ children, ancho = "max-w-5xl" }: { children: React.React
         <Link href="/" className="disco text-2xl holo mr-auto">
           Gay Awards
         </Link>
-        <nav className="flex gap-1 text-sm font-semibold order-3 sm:order-none w-full sm:w-auto overflow-x-auto">
+        <nav className="flex flex-wrap gap-1 text-sm font-semibold order-3 sm:order-none w-full sm:w-auto">
           {links.map((l) => {
             const activo = l.href === "/" ? ruta === "/" : ruta.startsWith(l.href);
             return (
@@ -35,7 +35,7 @@ export function Marco({ children, ancho = "max-w-5xl" }: { children: React.React
                 key={l.href}
                 href={l.href}
                 aria-current={activo ? "page" : undefined}
-                className={`px-3 py-1.5 rounded-full whitespace-nowrap transition-colors ${
+                className={`px-2.5 sm:px-3 py-1.5 rounded-full whitespace-nowrap transition-colors ${
                   activo ? "bg-crema text-noche" : "text-lila hover:text-crema"
                 }`}
               >

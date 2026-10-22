@@ -247,6 +247,15 @@ body {
     transform: scaleX(0);
   }
 }
+.barra-subir {
+  transform-origin: bottom;
+  animation: subir 1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes subir {
+  from {
+    transform: scaleY(0);
+  }
+}
 
 /* ===================== Modo pantalla (gala en la tele) ===================== */
 .escenario {

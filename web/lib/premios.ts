@@ -38,7 +38,7 @@ export const CLAVES_AUTOMATICAS: Record<string, { nombre: string; explicacion: s
   mas_anota: { nombre: "El que más anota", explicacion: "El que más mensajes mandó al canal." },
 };
 
-async function leerJson<T>(clave: string): Promise<T | null> {
+export async function leerJson<T>(clave: string): Promise<T | null> {
   await dbLista();
   const [fila] = await db.select().from(config).where(eq(config.clave, clave));
   if (!fila) return null;

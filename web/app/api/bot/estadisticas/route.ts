@@ -27,11 +27,12 @@ export async function POST(req: Request) {
     }
   }
   // Premios automáticos y datos de "Tu año" (los calcula el bot)
-  const extra = b as unknown as { premios?: unknown; personas?: unknown; dialogos?: unknown };
+  const extra = b as unknown as { premios?: unknown; personas?: unknown; dialogos?: unknown; resumen?: unknown };
   for (const [nombre, valor] of [
     ["premios", extra.premios],
     ["personas", extra.personas],
     ["dialogos", extra.dialogos],
+    ["resumen", extra.resumen],
   ] as const) {
     if (!valor) continue;
     const texto = JSON.stringify(valor);

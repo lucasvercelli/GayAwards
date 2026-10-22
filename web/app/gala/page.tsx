@@ -92,11 +92,11 @@ function Escenario() {
         <button className="btn btn-fantasma" disabled={i === 0} onClick={() => setI(i - 1)}>
           Anterior
         </button>
-        <span className="text-lila text-sm">
+        <span className="text-lila text-sm whitespace-nowrap">
           {i + 1} de {cats.length}
         </span>
         <button className="btn btn-chicle ml-auto" disabled={i === cats.length - 1} onClick={() => setI(i + 1)}>
-          Siguiente categoría
+          Siguiente<span className="hidden sm:inline">&nbsp;categoría</span>
         </button>
       </div>
       {r.votantes !== undefined && (

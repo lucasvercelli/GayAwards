@@ -14,8 +14,21 @@ import { esFraseNominado } from "@/lib/frase";
 
 type Datos = { publicados: boolean; votantes?: number; anio?: number; categorias?: CategoriaResultado[] };
 
+type Apertura = {
+  anio: number;
+  mensajes: number | null;
+  frases: number;
+  dialogos: number | null;
+  personas: number;
+  capturas: number;
+  putoms: number;
+  porMes: number[] | null;
+  porHora: number[] | null;
+};
+
 type Paso =
   | { tipo: "intro" }
+  | { tipo: "numeros" | "meses" }
   | { tipo: "categoria" | "nominados" | "revelacion" | "resultados"; cat: CategoriaResultado; n: number }
   | { tipo: "final" };
 
@@ -45,10 +58,13 @@ export default function Pantalla() {
 
 function Show() {
   const [datos, setDatos] = useState<Datos | null>(null);
+  const [apertura, setApertura] = useState<Apertura | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     pedir<Datos>("/api/resultados").then(setDatos).catch((e) => setError(e.message));
+    // Los números del año para abrir: si no hay, la gala arranca directo con los premios
+    pedir<Apertura>("/api/gala/apertura").then(setApertura).catch(() => {});
   }, []);
 
   if (error) return <Marco><Aviso titulo="No se pudo cargar la gala" texto={error} /></Marco>;
@@ -61,11 +77,13 @@ function Show() {
       </Marco>
     );
   }
-  return <Escenario cats={cats} anio={datos.anio ?? new Date().getFullYear()} />;
+  return <Escenario cats={cats} anio={datos.anio ?? new Date().getFullYear()} apertura={apertura} />;
 }
 
-function armarPasos(cats: CategoriaResultado[]): Paso[] {
+function armarPasos(cats: CategoriaResultado[], apertura: Apertura | null): Paso[] {
   const pasos: Paso[] = [{ tipo: "intro" }];
+  if (apertura) pasos.push({ tipo: "numeros" });
+  if (apertura?.porMes) pasos.push({ tipo: "meses" });
   cats.forEach((cat, n) => {
     pasos.push({ tipo: "categoria", cat, n }, { tipo: "nominados", cat, n }, { tipo: "revelacion", cat, n });
     const tieneBarras = cat.tipo === "automatica" || (cat.tipo === "votacion" && cat.totalVotos > 0);
@@ -77,8 +95,8 @@ function armarPasos(cats: CategoriaResultado[]): Paso[] {
 
 const CLAVE_GUARDADA = "gala-pantalla-paso";
 
-function Escenario({ cats, anio }: { cats: CategoriaResultado[]; anio: number }) {
-  const pasos = useMemo(() => armarPasos(cats), [cats]);
+function Escenario({ cats, anio, apertura }: { cats: CategoriaResultado[]; anio: number; apertura: Apertura | null }) {
+  const pasos = useMemo(() => armarPasos(cats, apertura), [cats, apertura]);
   const [i, setI] = useState(() => {
     try {
       const g = JSON.parse(localStorage.getItem(CLAVE_GUARDADA) ?? "null") as { anio: number; i: number } | null;
@@ -92,7 +110,6 @@ function Escenario({ cats, anio }: { cats: CategoriaResultado[]; anio: number })
   const [cursor, setCursor] = useState(true);
   const [fase, setFase] = useState<Fase>("");
   const revelacion = useRef<{ fase: "espera" | "girando" | "ganador"; iniciar: () => void; saltar: () => void } | null>(null);
-  const himno = useRef<HTMLAudioElement | null>(null);
   const timerCursor = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const paso = pasos[i];
@@ -107,28 +124,6 @@ function Escenario({ cats, anio }: { cats: CategoriaResultado[]; anio: number })
       /* sin almacenamiento */
     }
   }, [anio, i]);
-
-  // El himno suena en la intro y en el cierre
-  useEffect(() => {
-    const a = himno.current;
-    if (!a) return;
-    const quiero = sonido && (paso.tipo === "intro" || paso.tipo === "final");
-    if (quiero) {
-      a.volume = 0.55;
-      a.play().catch(() => {});
-    } else if (!a.paused) {
-      let v = a.volume;
-      const t = setInterval(() => {
-        v = Math.max(0, v - 0.06);
-        a.volume = v;
-        if (v <= 0) {
-          a.pause();
-          clearInterval(t);
-        }
-      }, 60);
-      return () => clearInterval(t);
-    }
-  }, [paso.tipo, sonido]);
 
   // Sonido al entrar a cada categoría
   useEffect(() => {
@@ -193,13 +188,14 @@ function Escenario({ cats, anio }: { cats: CategoriaResultado[]; anio: number })
       onMouseMove={moverMouse}
       onClick={siguiente}
     >
-      <audio ref={himno} src="/himno-gay.mp3" loop preload="auto" />
       <div className="reflector izq" aria-hidden />
       <div className="reflector der" aria-hidden />
       <Brillos />
 
       <main className="absolute inset-0 flex items-center justify-center px-[6vw] py-[8vh]" key={i}>
         {paso.tipo === "intro" && <Intro anio={anio} total={cats.length} />}
+        {paso.tipo === "numeros" && apertura && <Numeros a={apertura} sonido={sonido} />}
+        {paso.tipo === "meses" && apertura?.porMes && <Meses a={apertura} porMes={apertura.porMes} sonido={sonido} />}
         {paso.tipo === "categoria" && <Categoria cat={paso.cat} n={paso.n} total={cats.length} claro={claro} />}
         {paso.tipo === "nominados" && <Nominados cat={paso.cat} claro={claro} sonido={sonido} />}
         {paso.tipo === "revelacion" && (
@@ -311,6 +307,143 @@ function Intro({ anio, total }: { anio: number; total: number }) {
   );
 }
 
+/* ---------------- Apertura: el año en números ---------------- */
+function Contador({ hasta, demora }: { hasta: number; demora: number }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (sinMovimiento()) {
+      const t = setTimeout(() => setN(hasta), 0);
+      return () => clearTimeout(t);
+    }
+    let raf = 0;
+    const dura = 1600;
+    const t = setTimeout(() => {
+      const inicio = performance.now();
+      const paso = (ahora: number) => {
+        const x = Math.min(1, (ahora - inicio) / dura);
+        setN(Math.round(hasta * (1 - Math.pow(1 - x, 3))));
+        if (x < 1) raf = requestAnimationFrame(paso);
+      };
+      raf = requestAnimationFrame(paso);
+    }, demora * 1000);
+    return () => {
+      clearTimeout(t);
+      cancelAnimationFrame(raf);
+    };
+  }, [hasta, demora]);
+  return <>{n.toLocaleString("es-AR")}</>;
+}
+
+function Numeros({ a, sonido }: { a: Apertura; sonido: boolean }) {
+  const datos = [
+    a.mensajes !== null && { n: a.mensajes, texto: "mensajes en el canal" },
+    { n: a.frases, texto: "frases anotadas" },
+    { n: a.personas, texto: a.personas === 1 ? "persona anotada" : "personas anotadas" },
+    a.capturas > 0 ? { n: a.capturas, texto: "capturas" } : { n: a.putoms, texto: "meses con ganadora" },
+  ].filter(Boolean) as { n: number; texto: string }[];
+
+  useEffect(() => {
+    if (!sonido) return;
+    const ts = datos.map((_, k) => setTimeout(() => tin(k * 2), (0.9 + k * 0.45) * 1000));
+    return () => ts.forEach(clearTimeout);
+  }, [datos.length, sonido]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <div className="w-full max-w-[86vw] text-center">
+      <p className="entra text-[2.6vh] tracking-[0.3em] text-lila">ANTES DE EMPEZAR</p>
+      <h2 className="entra-grande disco holo text-[min(9vw,13vh)] leading-none mt-[1.5vh]" style={{ animationDelay: "0.2s" }}>
+        {a.anio} en el canal
+      </h2>
+      <ul className="mt-[7vh] grid gap-[2.5vw]" style={{ gridTemplateColumns: `repeat(${datos.length}, minmax(0, 1fr))` }}>
+        {datos.map((d, k) => (
+          <li
+            key={d.texto}
+            className="entra rounded-[3vh] bg-white/[0.06] border border-white/10 py-[5vh] px-[1vw]"
+            style={{ animationDelay: `${0.8 + k * 0.45}s` }}
+          >
+            <p className="disco text-[min(7vw,13vh)] leading-none tabular-nums" style={{ color: FRANJA_CLARA[(k * 2) % 6] }}>
+              <Contador hasta={d.n} demora={0.8 + k * 0.45} />
+            </p>
+            <p className="mt-[2vh] text-[2.8vh] text-crema/85">{d.texto}</p>
+          </li>
+        ))}
+      </ul>
+      {a.dialogos ? (
+        <p className="entra mt-[6vh] text-[2.8vh] text-crema/80" style={{ animationDelay: `${0.8 + datos.length * 0.45 + 0.6}s` }}>
+          De esas frases, {a.dialogos} fueron diálogos entre dos o más. 🫦
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+const INICIALES = ["E", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
+const MESES_LARGOS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+function horaLinda(h: number) {
+  if (h === 0) return "a la medianoche";
+  if (h === 12) return "al mediodía";
+  const momento = h < 6 ? "de la madrugada" : h < 12 ? "de la mañana" : h < 20 ? "de la tarde" : "de la noche";
+  return `a las ${h > 12 ? h - 12 : h} ${momento}`;
+}
+
+function Meses({ a, porMes, sonido }: { a: Apertura; porMes: number[]; sonido: boolean }) {
+  const max = Math.max(...porMes, 1);
+  const top = porMes.indexOf(Math.max(...porMes));
+  const hora = a.porHora ? a.porHora.indexOf(Math.max(...a.porHora)) : -1;
+  const finBarras = 0.6 + 12 * 0.08 + 0.6;
+
+  useEffect(() => {
+    if (!sonido) return;
+    const t = setTimeout(platillo, (finBarras + 0.3) * 1000);
+    return () => clearTimeout(t);
+  }, [sonido, finBarras]);
+
+  return (
+    <div className="w-full max-w-[80vw] flex flex-col items-center text-center">
+      <h2 className="entra text-[4vh] text-crema/90">Las frases, mes por mes</h2>
+      <div className="mt-[5vh] w-full h-[40vh] flex items-end gap-[1.2vw]" aria-hidden>
+        {porMes.map((n, k) => (
+          <div key={k} className="flex-1 h-full flex flex-col justify-end items-center gap-[1vh]">
+            <span
+              className={`entra text-[2.4vh] tabular-nums ${k === top ? "text-oro font-extrabold" : "text-crema/70"}`}
+              style={{ animationDelay: `${0.9 + k * 0.08}s` }}
+            >
+              {n || ""}
+            </span>
+            <div
+              className="barra-subir w-full rounded-t-[1.2vh]"
+              style={{
+                height: `${Math.max((n / max) * 100, n ? 3 : 0.8)}%`,
+                animationDelay: `${0.6 + k * 0.08}s`,
+                background:
+                  k === top
+                    ? "linear-gradient(180deg, #ffe08a, #e0a800)"
+                    : `linear-gradient(180deg, ${FRANJA_CLARA[k % 6]}, ${COLORES_ORGULLO[k % 6]})`,
+                opacity: k === top ? 1 : 0.55,
+                boxShadow: k === top ? "0 0 4vh rgba(255, 210, 80, .45)" : undefined,
+              }}
+            />
+            <span className={`text-[2.4vh] font-bold ${k === top ? "text-oro" : "text-lila"}`}>{INICIALES[k]}</span>
+          </div>
+        ))}
+      </div>
+      <p className="sr-only">
+        {porMes.map((n, k) => `${MESES_LARGOS[k]}: ${n}`).join(", ")}
+      </p>
+      <p className="entra-grande mt-[5vh] text-[4.4vh] text-crema" style={{ animationDelay: `${finBarras + 0.3}s` }}>
+        El mes más gay fue <span className="disco oro-brillo text-[7vh] align-middle ml-[0.6vw]">{MESES_LARGOS[top]}</span>, con{" "}
+        {porMes[top]} frases.
+      </p>
+      {hora >= 0 && (
+        <p className="entra mt-[2.5vh] text-[3vh] text-crema/80" style={{ animationDelay: `${finBarras + 1.3}s` }}>
+          Y la hora más peligrosa: {horaLinda(hora)}. 🌙
+        </p>
+      )}
+    </div>
+  );
+}
+
 /* ---------------- Presentación de la categoría ---------------- */
 const TIPO_TEXTO: Record<string, string> = {
   votacion: "La votó todo el grupo",
@@ -356,7 +489,6 @@ function esFrase(f: FilaResultado) {
 // En los nominados no se muestran datos (cantidades, rachas): si no, se sabe quién gana antes del sobre.
 // Sí se muestran las frases y lo que escribieron a mano para las categorías de votación y jurado.
 function descripcionSinSpoiler(f: FilaResultado) {
-  if (f.origen !== "automatica") return f.descripcion;
   return esFrase(f) ? f.descripcion : "";
 }
 
@@ -373,7 +505,7 @@ function Nominados({ cat, claro, sonido }: { cat: CategoriaResultado; claro: str
     return () => ts.forEach(clearTimeout);
   }, [orden, paso, sonido]);
 
-  const columnas = cantidad <= 2 ? cantidad : cantidad <= 4 ? 2 : cantidad <= 6 ? 3 : cantidad <= 12 ? 4 : 5;
+  const columnas = cantidad <= 3 ? cantidad : cantidad === 4 ? 2 : cantidad <= 6 ? 3 : cantidad <= 12 ? 4 : 5;
   const compacto = cantidad > 8;
 
   return (
@@ -381,19 +513,19 @@ function Nominados({ cat, claro, sonido }: { cat: CategoriaResultado; claro: str
       <h2 className="entra disco text-[7vh] text-center mb-[5vh]" style={{ color: claro }}>
         Los nominados son…
       </h2>
-      <ul className="grid gap-[2.4vh]" style={{ gridTemplateColumns: `repeat(${columnas}, minmax(0, 1fr))` }}>
+      {/* Filas centradas: si la última queda incompleta, no se va para un costado */}
+      <ul className="flex flex-wrap justify-center gap-[2.4vh]">
         {orden.map((f, k) => (
           <li
             key={f.id}
             className="entra rounded-[3vh] bg-white/[0.06] border border-white/10 backdrop-blur-sm p-[2.6vh] flex flex-col gap-[1.4vh]"
-            style={{ animationDelay: `${0.6 + k * paso}s` }}
+            style={{ animationDelay: `${0.6 + k * paso}s`, flexBasis: `calc(${100 / columnas}% - 2.4vh)` }}
           >
             {f.imagen && !compacto && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={f.imagen} alt="" className="w-full h-[22vh] object-contain rounded-[2vh] bg-black/30" />
             )}
             <p className={`font-extrabold leading-tight ${compacto ? "text-[3vh]" : "text-[4.2vh]"}`} style={{ color: claro }}>
-              {f.origen !== "automatica" && f.emoji && !f.imagen && <span className="mr-[1vh]">{f.emoji}</span>}
               {f.nombre}
             </p>
             {descripcionSinSpoiler(f) && (
