@@ -127,6 +127,7 @@ const COLUMNAS_NUEVAS = [
     url TEXT,
     actualizado_en INTEGER NOT NULL
   )`,
+  "CREATE TABLE IF NOT EXISTS apodos (clave TEXT PRIMARY KEY, nombre TEXT NOT NULL)",
 ];
 
 // Categorías que calcula el bot. Se crean una sola vez (si las borrás, no vuelven).

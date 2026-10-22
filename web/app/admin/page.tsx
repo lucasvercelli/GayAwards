@@ -241,6 +241,9 @@ function PanelAdmin() {
       {/* Para quién cuenta cada frase */}
       {corr && <SeccionCorrecciones c={corr} accion={accion} />}
 
+      {/* Nombres reales */}
+      <SeccionNombres accion={accion} />
+
       {/* Quién votó */}
       <section>
         <h2 className="text-2xl font-extrabold">Quién votó</h2>
@@ -891,6 +894,68 @@ function SeccionCorrecciones({ c, accion }: { c: Correcciones; accion: Accion })
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+function SeccionNombres({ accion }: { accion: Accion }) {
+  const [texto, setTexto] = useState<string | null>(null);
+  const [guardado, setGuardado] = useState("");
+
+  useEffect(() => {
+    pedir<{ apodos: { clave: string; nombre: string }[] }>("/api/admin/apodos")
+      .then((r) => {
+        const t = r.apodos.map((a) => `${a.clave}=${a.nombre}`).join("\n");
+        setTexto(t);
+        setGuardado(t);
+      })
+      .catch(() => setTexto(""));
+  }, []);
+
+  if (texto === null) return null;
+  const lineas = texto.split("\n").filter((l) => l.trim()).length;
+
+  return (
+    <section>
+      <h2 className="text-2xl font-extrabold">Nombres</h2>
+      <p className="text-lila mt-1 max-w-2xl">
+        Cómo se llama cada uno de verdad. Una línea por persona: <code className="text-chicle">nombre de discord=nombre real</code>.
+        Sirve el usuario o el apodo que se ve en Discord. Se usa en las estadísticas, los premios, Tu año y la gala. Al
+        guardar, los ganadores de cada mes que tengan el nombre de Discord pasan al nombre real; lo demás se actualiza la
+        próxima vez que el bot recalcula (5:00 o <code className="text-chicle">/estadisticas</code>).
+      </p>
+      <form
+        className="mt-4 max-w-xl"
+        onSubmit={(e) => {
+          e.preventDefault();
+          accion(async () => {
+            const r = await pedir<{ guardados: number; renombrados: number }>("/api/admin/apodos", {
+              method: "PUT",
+              body: JSON.stringify({ texto }),
+            });
+            setGuardado(texto);
+            return r;
+          }, "Nombres guardados");
+        }}
+      >
+        <textarea
+          className={`${campo} font-mono text-sm min-h-48`}
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+          placeholder={"onore=Tomi\nlks=Lucas"}
+          aria-label="Lista de nombres"
+          spellCheck={false}
+        />
+        <div className="mt-3 flex items-center gap-4">
+          <button className="btn btn-chicle py-2" disabled={texto === guardado}>
+            Guardar
+          </button>
+          <span className="text-sm text-lila">
+            {lineas} {lineas === 1 ? "nombre" : "nombres"}
+            {texto !== guardado && " · sin guardar"}
+          </span>
+        </div>
+      </form>
     </section>
   );
 }

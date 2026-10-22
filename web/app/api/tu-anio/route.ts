@@ -3,10 +3,10 @@ import { usuarioActual } from "@/lib/auth";
 import { ganadoresDelAnio, leerConfig } from "@/lib/datos";
 import { anioEdicion, leerPersonas } from "@/lib/premios";
 import { error, json } from "@/lib/api";
+import { leerApodos, normalClave } from "@/lib/apodos";
 
 export const dynamic = "force-dynamic";
 
-const normal = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
 // El resumen del año de quien entra (los admins pueden ver el de cualquiera con ?id=)
 export async function GET(req: NextRequest) {
@@ -28,10 +28,14 @@ export async function GET(req: NextRequest) {
   const puesto = ranking.findIndex(([k]) => k === id);
   const totalFrases = ranking.reduce((s, [, p]) => s + p.anotado, 0);
 
+  // Nombre real según la lista de Nombres de Admin ("onore" -> "Tomi")
+  const apodos = await leerApodos();
+  const real = (t: string) => normalClave(apodos.get(normalClave(t)) ?? t);
+
   const meses = persona
     ? (await ganadoresDelAnio(anio))
         // Por ID de Discord; si el ganador no está vinculado, por nombre
-        .filter((g) => (g.discordUserId ? g.discordUserId === id : normal(g.nombre) === normal(persona.nombre)))
+        .filter((g) => (g.discordUserId ? g.discordUserId === id : real(g.nombre) === real(persona.nombre)))
         .map((g) => ({ mes: g.mes, frase: g.descripcion }))
     : [];
 

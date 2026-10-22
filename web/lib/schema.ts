@@ -74,6 +74,12 @@ export const correcciones = sqliteTable("correcciones", {
   actualizadoEn: integer("actualizado_en").notNull(),
 });
 
+// Nombres reales: "onore" (usuario o apodo de Discord) -> "Tomi"
+export const apodos = sqliteTable("apodos", {
+  clave: text("clave").primaryKey(),
+  nombre: text("nombre").notNull(),
+});
+
 // Configuración clave/valor (votación abierta, resultados públicos, etc.)
 export const config = sqliteTable("config", {
   clave: text("clave").primaryKey(),
