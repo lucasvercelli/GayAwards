@@ -6,15 +6,30 @@ import { Cargando, Marco } from "@/components/Marco";
 import { Entrada } from "@/components/Entrada";
 import { Aviso } from "@/components/Aviso";
 import { COLORES_ORGULLO, FRANJA_CLARA, nombreMes, pedir } from "@/lib/cliente";
-import type { CategoriaConNominados, Nominado } from "@/lib/datos";
+import type { CategoriaConNominados, CategoriaResultado, Nominado } from "@/lib/datos";
 
-type Fila = Nominado & { votos: number; porcentaje: number; ganador: boolean };
 type Panel = {
-  config: { votacionAbierta: boolean; resultadosPublicos: boolean };
-  resultados: { votantes: number; categorias: { id: string; titulo: string; totalVotos: number; resultados: Fila[] }[] };
+  config: { votacionAbierta: boolean; resultadosPublicos: boolean; tuAnioPublico: boolean };
+  resultados: { votantes: number; anio: number; categorias: CategoriaResultado[] };
   categorias: CategoriaConNominados[];
   votantes: { nombre: string; categorias: number; ultimo: number }[];
   discordConfigurado: boolean;
+};
+
+const TIPOS: Record<string, string> = {
+  votacion: "Se vota",
+  jurado: "Elige el jurado",
+  automatica: "Automática",
+};
+
+const CALCULOS: Record<string, string> = {
+  stalker: "Stalker: quién más anotó a una misma persona",
+  ovacion: "Ovación: frase con más reacciones",
+  reincidente: "Reincidente: más veces en la encuesta del mes",
+  consecutivas: "Frases consecutivas: más frases seguidas",
+  revelacion: "Revelación: el que más creció vs. el año anterior",
+  mas_anotado: "El más anotado: más menciones",
+  mas_anota: "El que más anota: más mensajes",
 };
 
 export default function Admin() {
@@ -73,9 +88,24 @@ function PanelAdmin() {
   const cambiarConfig = (c: Partial<Panel["config"]>) =>
     accion(() => pedir("/api/admin", { method: "PATCH", body: JSON.stringify(c) }));
 
+  const mover = (indice: number, delta: number) => {
+    const ids = p.categorias.map((c) => c.id);
+    const destino = indice + delta;
+    if (destino < 0 || destino >= ids.length) return;
+    [ids[indice], ids[destino]] = [ids[destino], ids[indice]];
+    accion(() => pedir("/api/admin/categorias/orden", { method: "POST", body: JSON.stringify({ ids }) }));
+  };
+
+  const deVotacion = p.resultados.categorias.filter((c) => c.tipo === "votacion" && c.resultados.length);
+
   return (
     <div className="pt-6 space-y-16">
-      <h1 className="disco text-5xl holo">Panel de admin</h1>
+      <div className="flex flex-wrap items-end gap-4">
+        <h1 className="disco text-5xl holo mr-auto">Panel de admin</h1>
+        <Link href="/gala/pantalla" className="btn btn-chicle">
+          Abrir modo pantalla
+        </Link>
+      </div>
 
       {aviso && (
         <div role="status" className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-crema text-noche font-semibold rounded-full px-5 py-3 shadow-lg flex gap-4 items-center">
@@ -85,7 +115,7 @@ function PanelAdmin() {
       )}
 
       {/* Estado */}
-      <section className="grid sm:grid-cols-2 gap-4">
+      <section className="grid sm:grid-cols-3 gap-4">
         <Interruptor
           titulo="Votación"
           encendido={p.config.votacionAbierta}
@@ -100,6 +130,13 @@ function PanelAdmin() {
           textoOff="Ocultos: solo los admins los ven"
           onCambiar={(v) => cambiarConfig({ resultadosPublicos: v })}
         />
+        <Interruptor
+          titulo="Tu año"
+          encendido={p.config.tuAnioPublico}
+          textoOn="Publicado: cada uno ve su resumen"
+          textoOff="Oculto: solo lo ven los admins"
+          onCambiar={(v) => cambiarConfig({ tuAnioPublico: v })}
+        />
       </section>
 
       {/* Resultados */}
@@ -112,51 +149,66 @@ function PanelAdmin() {
           </Link>
         </div>
         <div className="mt-6 grid md:grid-cols-2 gap-8">
-          {p.resultados.categorias
-            .filter((c) => c.resultados.length)
-            .map((c, i) => (
-              <div key={c.id}>
-                <p className="font-bold" style={{ color: FRANJA_CLARA[i % 6] }}>
-                  {c.titulo} <span className="text-lila font-normal text-sm">({c.totalVotos} {c.totalVotos === 1 ? "voto" : "votos"})</span>
-                </p>
-                <ul className="mt-2 space-y-1.5">
-                  {c.resultados.slice(0, 5).map((f) => (
-                    <li key={f.id} className="text-sm">
-                      <div className="flex justify-between gap-3">
-                        <span className={`truncate ${f.ganador ? "text-oro font-semibold" : ""}`}>
-                          {f.origen === "mensual" ? `${f.nombre}: ${f.descripcion}` : f.nombre}
-                        </span>
-                        <span className="text-lila shrink-0">{f.votos}</span>
-                      </div>
-                      <div className="h-1.5 rounded-full bg-terciopelo mt-1">
-                        <div
-                          className="h-full rounded-full"
-                          style={{ width: `${f.porcentaje}%`, background: f.ganador ? "var(--color-oro)" : COLORES_ORGULLO[i % 6] }}
-                        />
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+          {deVotacion.map((c, i) => (
+            <div key={c.id}>
+              <p className="font-bold" style={{ color: FRANJA_CLARA[i % 6] }}>
+                {c.titulo} <span className="text-lila font-normal text-sm">({c.totalVotos} {c.totalVotos === 1 ? "voto" : "votos"})</span>
+              </p>
+              <ul className="mt-2 space-y-1.5">
+                {c.resultados.slice(0, 5).map((f) => (
+                  <li key={f.id} className="text-sm">
+                    <div className="flex justify-between gap-3">
+                      <span className={`truncate ${f.ganador ? "text-oro font-semibold" : ""}`}>
+                        {f.origen === "mensual" ? `${f.nombre}: ${f.descripcion}` : f.nombre}
+                      </span>
+                      <span className="text-lila shrink-0">{f.votos}</span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-terciopelo mt-1">
+                      <div
+                        className="h-full rounded-full"
+                        style={{ width: `${f.porcentaje}%`, background: f.ganador ? "var(--color-oro)" : COLORES_ORGULLO[i % 6] }}
+                      />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
       </section>
 
-      {/* Nominados */}
+      {/* Categorías */}
       <section>
-        <h2 className="text-2xl font-extrabold">Categorías y nominados</h2>
-        <p className="text-lila mt-1 max-w-2xl">
-          Los ganadores de cada encuesta mensual entran solos a Puto de Oro. Para una captura o frase, pegá el link
-          del mensaje de Discord (click derecho en el mensaje → Copiar enlace del mensaje) y se completa solo.
-        </p>
+        <h2 className="text-2xl font-extrabold">Categorías</h2>
+        <div className="text-lila mt-1 max-w-2xl space-y-2">
+          <p>
+            Están en el orden en que se votan y se revelan en la gala; cambialo con las flechas. Hay tres tipos:{" "}
+            <strong className="text-crema">Se vota</strong> (la vota todo el grupo),{" "}
+            <strong className="text-crema">Elige el jurado</strong> (ustedes marcan el ganador y se revela en la gala) y{" "}
+            <strong className="text-crema">Automática</strong> (la calcula el bot con los datos del canal).
+          </p>
+          <p>
+            Los ganadores de cada encuesta mensual entran solos a Puto de Oro. Para una captura o frase, pegá el link del
+            mensaje de Discord (click derecho en el mensaje → Copiar enlace del mensaje) y se completa solo.
+          </p>
+        </div>
         {!p.discordConfigurado && (
           <p className="mt-3 text-sm text-oro">
             Falta DISCORD_BOT_TOKEN en la configuración de la página: sin eso no se pueden usar links de Discord.
           </p>
         )}
-        <div className="mt-8 space-y-6">
+        <div className="mt-8 space-y-4">
           {p.categorias.map((c, i) => (
-            <EditorCategoria key={c.id} cat={c} color={FRANJA_CLARA[i % 6]} accion={accion} />
+            <EditorCategoria
+              key={c.id}
+              cat={c}
+              resultado={p.resultados.categorias.find((r) => r.id === c.id)}
+              anio={p.resultados.anio}
+              color={FRANJA_CLARA[i % 6]}
+              accion={accion}
+              onSubir={i > 0 ? () => mover(i, -1) : undefined}
+              onBajar={i < p.categorias.length - 1 ? () => mover(i, 1) : undefined}
+            />
           ))}
         </div>
         <NuevaCategoria accion={accion} />
@@ -186,7 +238,7 @@ function PanelAdmin() {
         <button
           className="btn mt-4 bg-rojo text-crema"
           onClick={() => {
-            const t = prompt('Esto no se puede deshacer. Escribí BORRAR para confirmar.');
+            const t = prompt("Esto no se puede deshacer. Escribí BORRAR para confirmar.");
             if (t === "BORRAR")
               accion(
                 () => pedir("/api/admin", { method: "DELETE", body: JSON.stringify({ confirmar: "BORRAR" }) }),
@@ -238,66 +290,182 @@ type Accion = (fn: () => Promise<unknown>, ok?: string) => Promise<void>;
 
 const campo = "w-full bg-noche border border-lila/30 rounded-lg px-3 py-2 placeholder:text-lila/60";
 
-function EditorCategoria({ cat, color, accion }: { cat: CategoriaConNominados; color: string; accion: Accion }) {
+function EditorCategoria({
+  cat,
+  resultado,
+  anio,
+  color,
+  accion,
+  onSubir,
+  onBajar,
+}: {
+  cat: CategoriaConNominados;
+  resultado?: CategoriaResultado;
+  anio: number;
+  color: string;
+  accion: Accion;
+  onSubir?: () => void;
+  onBajar?: () => void;
+}) {
   const [abierta, setAbierta] = useState(false);
   const [editando, setEditando] = useState(false);
-  const [t, setT] = useState({ titulo: cat.titulo, descripcion: cat.descripcion, emoji: cat.emoji });
+  const inicial = { titulo: cat.titulo, descripcion: cat.descripcion, emoji: cat.emoji, tipo: cat.tipo, clave: cat.clave ?? "" };
+  const [t, setT] = useState(inicial);
+  const ganadoresJurado = cat.nominados.filter((n) => n.ganadorJurado).length;
+
+  let resumen = `${cat.nominados.length} ${cat.nominados.length === 1 ? "nominado" : "nominados"}`;
+  if (cat.tipo === "jurado") resumen += ganadoresJurado ? ", ganador elegido" : ", falta elegir ganador";
+  if (cat.tipo === "automatica") resumen = resultado?.resultados.length ? `ganador: ${resultado.resultados.filter((r) => r.ganador).map((r) => r.nombre).join(" y ")}` : "sin datos todavía";
 
   return (
-    <details open={abierta} onToggle={(e) => setAbierta((e.target as HTMLDetailsElement).open)} className="rounded-2xl bg-terciopelo">
-      <summary className="cursor-pointer list-none px-5 py-4 flex items-center gap-3">
-        <span className="text-2xl" aria-hidden>{cat.emoji}</span>
-        <span className="font-extrabold text-lg" style={{ color }}>{cat.titulo}</span>
-        <span className="text-lila text-sm">{cat.nominados.length} {cat.nominados.length === 1 ? "nominado" : "nominados"}</span>
-        <span className="ml-auto text-lila" aria-hidden>{abierta ? "−" : "+"}</span>
-      </summary>
-      <div className="px-5 pb-5 space-y-5">
-        {editando ? (
-          <form
-            className="grid sm:grid-cols-[5rem_1fr] gap-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              accion(() => pedir(`/api/admin/categorias/${cat.id}`, { method: "PATCH", body: JSON.stringify(t) }), "Categoría guardada");
-              setEditando(false);
-            }}
+    <div className="flex gap-2 items-start">
+      <div className="flex flex-col gap-1 pt-3">
+        <button
+          className="w-8 h-8 rounded-lg bg-terciopelo text-lila hover:text-crema disabled:opacity-25"
+          onClick={onSubir}
+          disabled={!onSubir}
+          aria-label={`Subir ${cat.titulo}`}
+        >
+          ↑
+        </button>
+        <button
+          className="w-8 h-8 rounded-lg bg-terciopelo text-lila hover:text-crema disabled:opacity-25"
+          onClick={onBajar}
+          disabled={!onBajar}
+          aria-label={`Bajar ${cat.titulo}`}
+        >
+          ↓
+        </button>
+      </div>
+      <details open={abierta} onToggle={(e) => setAbierta((e.target as HTMLDetailsElement).open)} className="rounded-2xl bg-terciopelo flex-1 min-w-0">
+        <summary className="cursor-pointer list-none px-5 py-4 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="text-2xl" aria-hidden>{cat.emoji}</span>
+          <span className="font-extrabold text-lg" style={{ color }}>{cat.titulo}</span>
+          <span
+            className={`text-xs font-bold rounded-full px-2.5 py-1 ${
+              cat.tipo === "votacion" ? "bg-chicle/20 text-chicle" : cat.tipo === "jurado" ? "bg-oro/20 text-oro" : "bg-[var(--franja-4)]/20 text-[var(--franja-4)]"
+            }`}
           >
-            <input className={campo} value={t.emoji} onChange={(e) => setT({ ...t, emoji: e.target.value })} aria-label="Emoji" />
-            <input className={campo} value={t.titulo} onChange={(e) => setT({ ...t, titulo: e.target.value })} aria-label="Nombre" />
-            <input className={`${campo} sm:col-span-2`} value={t.descripcion} onChange={(e) => setT({ ...t, descripcion: e.target.value })} aria-label="Descripción" />
-            <div className="sm:col-span-2 flex gap-2">
-              <button className="btn btn-chicle py-2">Guardar</button>
-              <button type="button" className="btn btn-fantasma py-2" onClick={() => setEditando(false)}>Cancelar</button>
-            </div>
-          </form>
-        ) : (
-          <div className="flex flex-wrap gap-3 items-center">
-            <p className="text-crema/80 mr-auto">{cat.descripcion}</p>
-            <button className="text-sm underline text-lila hover:text-crema" onClick={() => setEditando(true)}>Editar categoría</button>
-            <button
-              className="text-sm underline text-[var(--franja-0)]"
-              onClick={() => {
-                if (confirm(`¿Borrar "${cat.titulo}" con todos sus nominados y votos?`))
-                  accion(() => pedir(`/api/admin/categorias/${cat.id}`, { method: "DELETE" }), "Categoría borrada");
+            {TIPOS[cat.tipo] ?? cat.tipo}
+          </span>
+          <span className={`text-sm ${cat.tipo === "jurado" && !ganadoresJurado ? "text-oro" : "text-lila"}`}>{resumen}</span>
+          <span className="ml-auto text-lila" aria-hidden>{abierta ? "−" : "+"}</span>
+        </summary>
+        <div className="px-5 pb-5 space-y-5">
+          {editando ? (
+            <form
+              className="grid sm:grid-cols-[5rem_1fr_12rem] gap-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const cuerpo = { ...t, clave: t.tipo === "automatica" ? t.clave : null };
+                accion(() => pedir(`/api/admin/categorias/${cat.id}`, { method: "PATCH", body: JSON.stringify(cuerpo) }), "Categoría guardada").then(() =>
+                  setEditando(false)
+                );
               }}
             >
-              Borrar
-            </button>
-          </div>
-        )}
+              <input className={campo} value={t.emoji} onChange={(e) => setT({ ...t, emoji: e.target.value })} aria-label="Emoji" />
+              <input className={campo} value={t.titulo} onChange={(e) => setT({ ...t, titulo: e.target.value })} aria-label="Nombre" />
+              <select className={campo} value={t.tipo} onChange={(e) => setT({ ...t, tipo: e.target.value })} aria-label="Tipo">
+                {Object.entries(TIPOS).map(([v, l]) => (
+                  <option key={v} value={v}>{l}</option>
+                ))}
+              </select>
+              <input className={`${campo} sm:col-span-3`} value={t.descripcion} onChange={(e) => setT({ ...t, descripcion: e.target.value })} aria-label="Descripción" placeholder="Descripción" />
+              {t.tipo === "automatica" && (
+                <select className={`${campo} sm:col-span-3`} value={t.clave} onChange={(e) => setT({ ...t, clave: e.target.value })} aria-label="Qué calcula">
+                  <option value="">Elegí qué calcula…</option>
+                  {Object.entries(CALCULOS).map(([v, l]) => (
+                    <option key={v} value={v}>{l}</option>
+                  ))}
+                </select>
+              )}
+              <div className="sm:col-span-3 flex gap-2">
+                <button className="btn btn-chicle py-2" disabled={t.tipo === "automatica" && !t.clave}>Guardar</button>
+                <button
+                  type="button"
+                  className="btn btn-fantasma py-2"
+                  onClick={() => {
+                    setT(inicial);
+                    setEditando(false);
+                  }}
+                >
+                  Cancelar
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div className="flex flex-wrap gap-3 items-center">
+              <p className="text-crema/80 mr-auto">{cat.descripcion}</p>
+              <button
+                className="text-sm underline text-lila hover:text-crema"
+                onClick={() => {
+                  setT(inicial);
+                  setEditando(true);
+                }}
+              >
+                Editar categoría
+              </button>
+              <button
+                className="text-sm underline text-[var(--franja-0)]"
+                onClick={() => {
+                  if (confirm(`¿Borrar "${cat.titulo}" con todos sus nominados y votos?`))
+                    accion(() => pedir(`/api/admin/categorias/${cat.id}`, { method: "DELETE" }), "Categoría borrada");
+                }}
+              >
+                Borrar
+              </button>
+            </div>
+          )}
 
-        <ul className="divide-y divide-lila/10">
-          {cat.nominados.map((n) => (
-            <FilaNominado key={n.id} n={n} accion={accion} />
-          ))}
-        </ul>
-
-        <NuevoNominado categoriaId={cat.id} accion={accion} />
-      </div>
-    </details>
+          {cat.tipo === "automatica" ? (
+            <VistaAutomatica resultado={resultado} anio={anio} />
+          ) : (
+            <>
+              {cat.tipo === "jurado" && (
+                <p className="text-sm text-oro">
+                  Tocá <strong>Elegir ganador</strong> en el que gana. Si hay empate, podés marcar más de uno. Nadie lo ve
+                  hasta que se revela en la gala.
+                </p>
+              )}
+              <ul className="divide-y divide-lila/10">
+                {cat.nominados.map((n) => (
+                  <FilaNominado key={n.id} n={n} jurado={cat.tipo === "jurado"} accion={accion} />
+                ))}
+              </ul>
+              <NuevoNominado categoriaId={cat.id} accion={accion} />
+            </>
+          )}
+        </div>
+      </details>
+    </div>
   );
 }
 
-function FilaNominado({ n, accion }: { n: Nominado; accion: Accion }) {
+function VistaAutomatica({ resultado, anio }: { resultado?: CategoriaResultado; anio: number }) {
+  if (!resultado) return null;
+  if (!resultado.resultados.length) {
+    return <p className="text-sm text-lila">{("pendiente" in resultado && resultado.pendiente) || "Todavía no hay datos."}</p>;
+  }
+  return (
+    <div>
+      <p className="text-sm text-lila mb-2">
+        Nominados de {anio} según los datos del bot (se actualiza todos los días). En la gala gana el primero.
+      </p>
+      <ol className="space-y-2">
+        {resultado.resultados.map((r, i) => (
+          <li key={r.id} className="flex gap-3 items-baseline">
+            <span className="text-lila text-sm w-5 text-right">{i + 1}</span>
+            <span className={`font-bold ${r.ganador ? "text-oro" : ""}`}>{r.nombre}</span>
+            <span className="text-sm text-crema/75 truncate">{r.descripcion}</span>
+            <span className="text-sm text-lila ml-auto shrink-0">{r.detalle}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function FilaNominado({ n, jurado, accion }: { n: Nominado; jurado: boolean; accion: Accion }) {
   const [editando, setEditando] = useState(false);
   const imagenPropia = n.imagen && !n.imagen.startsWith("/api/imagen/") ? n.imagen : "";
   const inicial = { nombre: n.nombre, descripcion: n.descripcion, emoji: n.emoji, imagenUrl: imagenPropia, mes: n.mes ?? "" };
@@ -362,21 +530,37 @@ function FilaNominado({ n, accion }: { n: Nominado; accion: Accion }) {
   }
 
   return (
-    <li className="py-3 flex gap-3 items-start">
+    <li className={`py-3 flex gap-3 items-start ${n.ganadorJurado ? "bg-oro/10 -mx-3 px-3 rounded-xl" : ""}`}>
       <span className="text-2xl w-8 shrink-0" aria-hidden>{n.emoji}</span>
       {n.imagen && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={n.imagen} alt="" className="w-16 h-16 object-cover rounded-lg shrink-0" />
       )}
       <div className="min-w-0 flex-1">
-        <p className="font-bold">{n.nombre}</p>
+        <p className="font-bold">
+          {n.nombre}
+          {n.ganadorJurado && <span className="ml-2 text-oro text-sm">👑 Ganador</span>}
+        </p>
         <p className="text-sm text-crema/75 line-clamp-2">{n.descripcion}</p>
         <p className="text-xs text-lila mt-1">
           {n.origen === "mensual" ? `Ganadora de ${nombreMes(n.mes)}` : "Cargado a mano"}
           {n.autor ? `, anotó ${n.autor}` : ""}
         </p>
       </div>
-      <div className="flex gap-4 shrink-0">
+      <div className="flex flex-wrap justify-end gap-x-4 gap-y-1 shrink-0">
+        {jurado && (
+          <button
+            className={`text-sm font-semibold ${n.ganadorJurado ? "text-oro" : "text-lila hover:text-oro"}`}
+            onClick={() =>
+              accion(
+                () => pedir(`/api/admin/nominados/${n.id}`, { method: "PATCH", body: JSON.stringify({ ganadorJurado: !n.ganadorJurado }) }),
+                n.ganadorJurado ? "Ya no es ganador" : "Ganador elegido"
+              )
+            }
+          >
+            {n.ganadorJurado ? "Quitar ganador" : "Elegir ganador"}
+          </button>
+        )}
         <button
           className="text-sm text-lila hover:text-crema"
           aria-label={`Editar a ${n.nombre}`}
@@ -428,21 +612,38 @@ function NuevoNominado({ categoriaId, accion }: { categoriaId: string; accion: A
 }
 
 function NuevaCategoria({ accion }: { accion: Accion }) {
-  const [f, setF] = useState({ titulo: "", descripcion: "", emoji: "" });
+  const vacio = { titulo: "", descripcion: "", emoji: "", tipo: "jurado", clave: "" };
+  const [f, setF] = useState(vacio);
   return (
     <form
-      className="mt-6 grid sm:grid-cols-[5rem_1fr_2fr_auto] gap-3 items-center"
+      className="mt-8 rounded-2xl border-2 border-dashed border-lila/20 p-5 grid sm:grid-cols-[5rem_1fr_12rem] gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        accion(() => pedir("/api/admin/categorias", { method: "POST", body: JSON.stringify(f) }), "Categoría creada").then(() =>
-          setF({ titulo: "", descripcion: "", emoji: "" })
-        );
+        accion(() => pedir("/api/admin/categorias", { method: "POST", body: JSON.stringify(f) }), "Categoría creada").then(() => setF(vacio));
       }}
     >
+      <p className="sm:col-span-3 font-semibold">Nueva categoría</p>
       <input className={campo} placeholder="🏆" value={f.emoji} onChange={(e) => setF({ ...f, emoji: e.target.value })} aria-label="Emoji" />
-      <input className={campo} placeholder="Nueva categoría" value={f.titulo} onChange={(e) => setF({ ...f, titulo: e.target.value })} aria-label="Nombre de la categoría" />
-      <input className={campo} placeholder="Descripción" value={f.descripcion} onChange={(e) => setF({ ...f, descripcion: e.target.value })} aria-label="Descripción" />
-      <button className="btn btn-fantasma py-2" disabled={!f.titulo}>Crear categoría</button>
+      <input className={campo} placeholder="Nombre, por ejemplo Llorón de Oro" value={f.titulo} onChange={(e) => setF({ ...f, titulo: e.target.value })} aria-label="Nombre de la categoría" />
+      <select className={campo} value={f.tipo} onChange={(e) => setF({ ...f, tipo: e.target.value })} aria-label="Tipo">
+        {Object.entries(TIPOS).map(([v, l]) => (
+          <option key={v} value={v}>{l}</option>
+        ))}
+      </select>
+      <input className={`${campo} sm:col-span-3`} placeholder="Descripción" value={f.descripcion} onChange={(e) => setF({ ...f, descripcion: e.target.value })} aria-label="Descripción" />
+      {f.tipo === "automatica" && (
+        <select className={`${campo} sm:col-span-3`} value={f.clave} onChange={(e) => setF({ ...f, clave: e.target.value })} aria-label="Qué calcula">
+          <option value="">Elegí qué calcula…</option>
+          {Object.entries(CALCULOS).map(([v, l]) => (
+            <option key={v} value={v}>{l}</option>
+          ))}
+        </select>
+      )}
+      <div className="sm:col-span-3">
+        <button className="btn btn-fantasma py-2" disabled={!f.titulo || (f.tipo === "automatica" && !f.clave)}>
+          Crear categoría
+        </button>
+      </div>
     </form>
   );
 }

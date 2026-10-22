@@ -1,0 +1,696 @@
+"use client";
+import Link from "next/link";
+import { useSession } from "next-auth/react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import confetti from "canvas-confetti";
+import { Cargando, Marco } from "@/components/Marco";
+import { Entrada } from "@/components/Entrada";
+import { Aviso } from "@/components/Aviso";
+import { COLORES_ORGULLO, FRANJA_CLARA, pedir } from "@/lib/cliente";
+import type { CategoriaResultado, FilaResultado } from "@/lib/datos";
+import { despertarAudio, fanfarria, platillo, redoble, tin, whoosh } from "@/lib/sonidos";
+
+type Datos = { publicados: boolean; votantes?: number; anio?: number; categorias?: CategoriaResultado[] };
+
+type Paso =
+  | { tipo: "intro" }
+  | { tipo: "categoria" | "nominados" | "revelacion" | "resultados"; cat: CategoriaResultado; n: number }
+  | { tipo: "final" };
+
+type Fase = "" | "suspenso" | "ganador";
+
+const DURACION_RULETA = 4.6; // segundos de redoble
+
+const sinMovimiento = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+export default function Pantalla() {
+  const { data, status } = useSession();
+  if (status === "loading") return <Cargando />;
+  if (status === "unauthenticated") return <Entrada />;
+  if (!data?.user?.esAdmin) {
+    return (
+      <Marco>
+        <Aviso
+          titulo="El modo pantalla es para los admins"
+          texto="Lo maneja quien presenta la gala. Vos podés ver los resultados en la página de la gala cuando se publiquen."
+          accion={<Link href="/gala" className="btn btn-fantasma">Ir a la gala</Link>}
+        />
+      </Marco>
+    );
+  }
+  return <Show />;
+}
+
+function Show() {
+  const [datos, setDatos] = useState<Datos | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    pedir<Datos>("/api/resultados").then(setDatos).catch((e) => setError(e.message));
+  }, []);
+
+  if (error) return <Marco><Aviso titulo="No se pudo cargar la gala" texto={error} /></Marco>;
+  if (!datos) return <Cargando texto="Prendiendo las luces…" />;
+  const cats = (datos.categorias ?? []).filter((c) => c.resultados.length > 0);
+  if (!cats.length) {
+    return (
+      <Marco>
+        <Aviso titulo="No hay nada para revelar" texto="Ninguna categoría tiene nominados o datos todavía." />
+      </Marco>
+    );
+  }
+  return <Escenario cats={cats} anio={datos.anio ?? new Date().getFullYear()} />;
+}
+
+function armarPasos(cats: CategoriaResultado[]): Paso[] {
+  const pasos: Paso[] = [{ tipo: "intro" }];
+  cats.forEach((cat, n) => {
+    pasos.push({ tipo: "categoria", cat, n }, { tipo: "nominados", cat, n }, { tipo: "revelacion", cat, n });
+    const tieneBarras = cat.tipo === "automatica" || (cat.tipo === "votacion" && cat.totalVotos > 0);
+    if (tieneBarras && cat.resultados.length > 1) pasos.push({ tipo: "resultados", cat, n });
+  });
+  pasos.push({ tipo: "final" });
+  return pasos;
+}
+
+const CLAVE_GUARDADA = "gala-pantalla-paso";
+
+function Escenario({ cats, anio }: { cats: CategoriaResultado[]; anio: number }) {
+  const pasos = useMemo(() => armarPasos(cats), [cats]);
+  const [i, setI] = useState(() => {
+    try {
+      const g = JSON.parse(localStorage.getItem(CLAVE_GUARDADA) ?? "null") as { anio: number; i: number } | null;
+      if (g && g.anio === anio && g.i < pasos.length) return g.i;
+    } catch {
+      /* sin almacenamiento */
+    }
+    return 0;
+  });
+  const [sonido, setSonido] = useState(true);
+  const [cursor, setCursor] = useState(true);
+  const [fase, setFase] = useState<Fase>("");
+  const revelacion = useRef<{ fase: "espera" | "girando" | "ganador"; iniciar: () => void; saltar: () => void } | null>(null);
+  const himno = useRef<HTMLAudioElement | null>(null);
+  const timerCursor = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const paso = pasos[i];
+  const n = "cat" in paso ? paso.n : -1;
+  const color = n >= 0 ? COLORES_ORGULLO[n % 6] : "#ff4fcb";
+  const claro = n >= 0 ? FRANJA_CLARA[n % 6] : "#ff9ad5";
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CLAVE_GUARDADA, JSON.stringify({ anio, i }));
+    } catch {
+      /* sin almacenamiento */
+    }
+  }, [anio, i]);
+
+  // El himno suena en la intro y en el cierre
+  useEffect(() => {
+    const a = himno.current;
+    if (!a) return;
+    const quiero = sonido && (paso.tipo === "intro" || paso.tipo === "final");
+    if (quiero) {
+      a.volume = 0.55;
+      a.play().catch(() => {});
+    } else if (!a.paused) {
+      let v = a.volume;
+      const t = setInterval(() => {
+        v = Math.max(0, v - 0.06);
+        a.volume = v;
+        if (v <= 0) {
+          a.pause();
+          clearInterval(t);
+        }
+      }, 60);
+      return () => clearInterval(t);
+    }
+  }, [paso.tipo, sonido]);
+
+  // Sonido al entrar a cada categoría
+  useEffect(() => {
+    confetti.reset(); // cada pantalla arranca limpia
+    if (paso.tipo === "categoria" && sonido) whoosh();
+  }, [i, paso.tipo, sonido]);
+
+  // Los controles se esconden solos a los 3 segundos
+  useEffect(() => {
+    timerCursor.current = setTimeout(() => setCursor(false), 3000);
+    return () => {
+      if (timerCursor.current) clearTimeout(timerCursor.current);
+    };
+  }, []);
+
+  const siguiente = useCallback(() => {
+    despertarAudio();
+    const r = revelacion.current;
+    if (paso.tipo === "revelacion" && r) {
+      if (r.fase === "espera") return r.iniciar();
+      if (r.fase === "girando") return r.saltar();
+    }
+    setI((x) => Math.min(x + 1, pasos.length - 1));
+  }, [paso.tipo, pasos.length]);
+
+  const anterior = useCallback(() => setI((x) => Math.max(x - 1, 0)), []);
+
+  const pantallaCompleta = useCallback(() => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void document.documentElement.requestFullscreen?.().catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      setCursor(false);
+      if (["ArrowRight", " ", "Enter", "PageDown"].includes(e.key)) {
+        e.preventDefault();
+        siguiente();
+      } else if (["ArrowLeft", "PageUp", "Backspace"].includes(e.key)) {
+        e.preventDefault();
+        anterior();
+      } else if (e.key === "f" || e.key === "F") pantallaCompleta();
+      else if (e.key === "m" || e.key === "M") setSonido((s) => !s);
+      else if (e.key === "Home") setI(0);
+      else if (e.key === "End") setI(pasos.length - 1);
+    };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [siguiente, anterior, pantallaCompleta, pasos.length]);
+
+  const moverMouse = () => {
+    setCursor(true);
+    if (timerCursor.current) clearTimeout(timerCursor.current);
+    timerCursor.current = setTimeout(() => setCursor(false), 2500);
+  };
+
+  return (
+    <div
+      className={`escenario ${cursor ? "con-cursor" : ""}`}
+      data-fase={paso.tipo === "revelacion" ? fase : ""}
+      style={{ "--acento": color, "--acento-claro": claro } as React.CSSProperties}
+      onMouseMove={moverMouse}
+      onClick={siguiente}
+    >
+      <audio ref={himno} src="/himno-gay.mp3" loop preload="auto" />
+      <div className="reflector izq" aria-hidden />
+      <div className="reflector der" aria-hidden />
+      <Brillos />
+
+      <main className="absolute inset-0 flex items-center justify-center px-[6vw] py-[8vh]" key={i}>
+        {paso.tipo === "intro" && <Intro anio={anio} total={cats.length} />}
+        {paso.tipo === "categoria" && <Categoria cat={paso.cat} n={paso.n} total={cats.length} claro={claro} />}
+        {paso.tipo === "nominados" && <Nominados cat={paso.cat} claro={claro} sonido={sonido} />}
+        {paso.tipo === "revelacion" && (
+          <Revelacion cat={paso.cat} claro={claro} sonido={sonido} controlRef={revelacion} onFase={setFase} />
+        )}
+        {paso.tipo === "resultados" && <Resultados cat={paso.cat} claro={claro} />}
+        {paso.tipo === "final" && <Final cats={cats} anio={anio} sonido={sonido} />}
+      </main>
+
+      {paso.tipo === "categoria" && (
+        <div className="cortina" aria-hidden key={`cortina-${i}`}>
+          <span /><span /><span /><span /><span /><span />
+        </div>
+      )}
+
+      <Controles
+        visible={cursor}
+        pasos={pasos}
+        i={i}
+        cats={cats}
+        sonido={sonido}
+        onSonido={() => setSonido((s) => !s)}
+        onIr={setI}
+        onAnterior={anterior}
+        onSiguiente={siguiente}
+        onPantallaCompleta={pantallaCompleta}
+      />
+    </div>
+  );
+}
+
+/* ---------------- Fondo: brillos flotando ---------------- */
+function Brillos() {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    const cv = ref.current;
+    if (!cv) return;
+    const c = cv.getContext("2d");
+    if (!c) return;
+    let ancho = 0;
+    let alto = 0;
+    const ajustar = () => {
+      ancho = cv.width = window.innerWidth * devicePixelRatio;
+      alto = cv.height = window.innerHeight * devicePixelRatio;
+    };
+    ajustar();
+    window.addEventListener("resize", ajustar);
+    const colores = ["#ffffff", "#ffd76a", "#ff9ad5", "#9dffcf", "#8fc7ff"];
+    const ps = Array.from({ length: 110 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 0.6 + Math.random() * 1.8,
+      v: 0.00008 + Math.random() * 0.00025,
+      f: Math.random() * Math.PI * 2,
+      col: colores[Math.floor(Math.random() * colores.length)],
+    }));
+    const quieto = sinMovimiento();
+    let raf = 0;
+    const dibujar = (t: number) => {
+      c.clearRect(0, 0, ancho, alto);
+      for (const p of ps) {
+        if (!quieto) {
+          p.y -= p.v;
+          if (p.y < -0.02) {
+            p.y = 1.02;
+            p.x = Math.random();
+          }
+        }
+        const brillo = 0.25 + 0.75 * Math.abs(Math.sin(t / 900 + p.f));
+        c.globalAlpha = brillo * 0.8;
+        c.fillStyle = p.col;
+        c.beginPath();
+        c.arc(p.x * ancho, p.y * alto, p.r * devicePixelRatio, 0, Math.PI * 2);
+        c.fill();
+      }
+      if (!quieto) raf = requestAnimationFrame(dibujar);
+    };
+    raf = requestAnimationFrame(dibujar);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", ajustar);
+    };
+  }, []);
+  return <canvas ref={ref} className="absolute inset-0 w-full h-full pointer-events-none" aria-hidden />;
+}
+
+/* ---------------- Intro ---------------- */
+function Intro({ anio, total }: { anio: number; total: number }) {
+  return (
+    <div className="text-center">
+      <div className="franjas barrido mx-auto h-[1.4vh] w-[40vw] rounded-full overflow-hidden mb-[5vh]" aria-hidden>
+        <span /><span /><span /><span /><span /><span />
+      </div>
+      <p className="entra text-[2.6vh] tracking-[0.3em] text-lila" style={{ animationDelay: "0.3s" }}>
+        EDICIÓN {anio}
+      </p>
+      <h1 className="entra-grande disco holo text-[min(22vw,30vh)] leading-[0.9] mt-[2vh]" style={{ animationDelay: "0.5s" }}>
+        Gay
+        <br />
+        Awards
+      </h1>
+      <p className="entra mt-[5vh] text-[3.4vh] text-crema/90" style={{ animationDelay: "1.1s" }}>
+        Esta noche se entregan {total} premios.
+      </p>
+      <p className="entra latido mt-[6vh] text-[2vh] text-lila" style={{ animationDelay: "2s" }}>
+        Tocá → o hacé click para empezar
+      </p>
+    </div>
+  );
+}
+
+/* ---------------- Presentación de la categoría ---------------- */
+const TIPO_TEXTO: Record<string, string> = {
+  votacion: "La votó todo el grupo",
+  jurado: "La eligió el jurado",
+  automatica: "Según los datos del canal",
+};
+
+function Categoria({ cat, n, total, claro }: { cat: CategoriaResultado; n: number; total: number; claro: string }) {
+  return (
+    <div className="text-center max-w-[85vw]">
+      <p className="entra text-[2.4vh] text-lila" style={{ animationDelay: "0.7s" }}>
+        Premio {n + 1} de {total}
+      </p>
+      <div className="entra-grande text-[16vh] leading-none mt-[3vh]" style={{ animationDelay: "0.8s" }} aria-hidden>
+        <span className="inline-block flota">{cat.emoji}</span>
+      </div>
+      <h2
+        className="entra-grande disco text-[min(11vw,17vh)] leading-[0.95] mt-[3vh]"
+        style={{ animationDelay: "0.95s", color: claro, textShadow: "0 0.6vh 0 rgba(0,0,0,.45)" }}
+      >
+        {cat.titulo}
+      </h2>
+      {cat.descripcion && (
+        <p className="entra mt-[4vh] text-[3.6vh] text-crema/90 max-w-[60vw] mx-auto leading-snug" style={{ animationDelay: "1.4s" }}>
+          {cat.descripcion}
+        </p>
+      )}
+      <p
+        className="entra inline-block mt-[4vh] text-[2.2vh] rounded-full px-[1.6vh] py-[0.6vh] border"
+        style={{ animationDelay: "1.7s", borderColor: claro, color: claro }}
+      >
+        {TIPO_TEXTO[cat.tipo] ?? ""}
+      </p>
+    </div>
+  );
+}
+
+/* ---------------- Nominados ---------------- */
+function esFrase(f: FilaResultado) {
+  return f.origen === "mensual" || (f.origen === "automatica" && Boolean(f.discordUrl) && f.descripcion.length > 0 && !/^\d/.test(f.descripcion));
+}
+
+function Nominados({ cat, claro, sonido }: { cat: CategoriaResultado; claro: string; sonido: boolean }) {
+  const lista = cat.resultados;
+  const cantidad = lista.length;
+  // El orden de aparición no delata al ganador
+  const orden = useMemo(() => [...lista].sort((a, b) => a.nombre.localeCompare(b.nombre)), [lista]);
+  const paso = cantidad > 8 ? 0.22 : 0.5;
+
+  useEffect(() => {
+    if (!sonido) return;
+    const ts = orden.map((_, k) => setTimeout(() => tin(k), (0.6 + k * paso) * 1000));
+    return () => ts.forEach(clearTimeout);
+  }, [orden, paso, sonido]);
+
+  const columnas = cantidad <= 2 ? cantidad : cantidad <= 4 ? 2 : cantidad <= 6 ? 3 : cantidad <= 12 ? 4 : 5;
+  const compacto = cantidad > 8;
+
+  return (
+    <div className="w-full max-w-[88vw]">
+      <h2 className="entra disco text-[7vh] text-center mb-[5vh]" style={{ color: claro }}>
+        Los nominados son…
+      </h2>
+      <ul className="grid gap-[2.4vh]" style={{ gridTemplateColumns: `repeat(${columnas}, minmax(0, 1fr))` }}>
+        {orden.map((f, k) => (
+          <li
+            key={f.id}
+            className="entra rounded-[3vh] bg-white/[0.06] border border-white/10 backdrop-blur-sm p-[2.6vh] flex flex-col gap-[1.4vh]"
+            style={{ animationDelay: `${0.6 + k * paso}s` }}
+          >
+            {f.imagen && !compacto && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={f.imagen} alt="" className="w-full h-[22vh] object-contain rounded-[2vh] bg-black/30" />
+            )}
+            <p className={`font-extrabold leading-tight ${compacto ? "text-[3vh]" : "text-[4.2vh]"}`} style={{ color: claro }}>
+              {f.origen !== "automatica" && f.emoji && !f.imagen && <span className="mr-[1vh]">{f.emoji}</span>}
+              {f.nombre}
+            </p>
+            {f.descripcion && (
+              <p className={`text-crema/90 leading-snug ${compacto ? "text-[2.1vh] line-clamp-2" : "text-[2.9vh] line-clamp-3"}`}>
+                {esFrase(f) ? `“${f.descripcion}”` : f.descripcion}
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/* ---------------- La revelación ---------------- */
+function celebrar() {
+  if (sinMovimiento()) return;
+  const colores = ["#e40303", "#ff8c00", "#ffed00", "#008026", "#24408e", "#732982", "#ffd76a", "#ffffff"];
+  confetti({ particleCount: 220, spread: 110, startVelocity: 55, origin: { x: 0.5, y: 0.55 }, colors: colores, zIndex: 9999, scalar: 1.3 });
+  const fin = Date.now() + 3200;
+  (function lluvia() {
+    confetti({ particleCount: 7, angle: 60, spread: 65, startVelocity: 70, origin: { x: 0, y: 0.9 }, colors: colores, zIndex: 9999, scalar: 1.2 });
+    confetti({ particleCount: 7, angle: 120, spread: 65, startVelocity: 70, origin: { x: 1, y: 0.9 }, colors: colores, zIndex: 9999, scalar: 1.2 });
+    if (Date.now() < fin) requestAnimationFrame(lluvia);
+  })();
+  setTimeout(() => {
+    confetti({ particleCount: 120, spread: 160, startVelocity: 35, origin: { x: 0.5, y: 0.2 }, colors: ["#ffd76a", "#fff6c9", "#ffc93c"], zIndex: 9999, shapes: ["star"], scalar: 1.6 });
+  }, 700);
+}
+
+function Revelacion({
+  cat,
+  claro,
+  sonido,
+  controlRef,
+  onFase,
+}: {
+  cat: CategoriaResultado;
+  claro: string;
+  sonido: boolean;
+  controlRef: React.MutableRefObject<{ fase: "espera" | "girando" | "ganador"; iniciar: () => void; saltar: () => void } | null>;
+  onFase: (f: Fase) => void;
+}) {
+  const ganadores = cat.resultados.filter((r) => r.ganador);
+  const [fase, setFaseLocal] = useState<"espera" | "girando" | "ganador">("espera");
+  const [nombre, setNombre] = useState("");
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const cortarRedoble = useRef<() => void>(() => {});
+
+  const terminar = useCallback(() => {
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    cortarRedoble.current();
+    setFaseLocal("ganador");
+    onFase("ganador");
+    if (sonido) {
+      platillo();
+      setTimeout(fanfarria, 250);
+    }
+    celebrar();
+  }, [onFase, sonido]);
+
+  const iniciar = useCallback(() => {
+    if (!ganadores.length) {
+      setFaseLocal("ganador");
+      return;
+    }
+    if (sinMovimiento()) return terminar();
+    setFaseLocal("girando");
+    onFase("suspenso");
+    if (sonido) cortarRedoble.current = redoble(DURACION_RULETA);
+    const nombres = cat.resultados.map((r) => r.nombre);
+    // la ruleta arranca rápido y va frenando hasta caer en el ganador
+    let t = 0;
+    let espera = 55;
+    let k = Math.floor(Math.random() * nombres.length);
+    while (t + espera < DURACION_RULETA * 1000) {
+      const nombreK = nombres[k++ % nombres.length];
+      timers.current.push(setTimeout(() => setNombre(nombreK), t));
+      t += espera;
+      espera *= 1.075;
+    }
+    timers.current.push(setTimeout(terminar, DURACION_RULETA * 1000));
+  }, [cat.resultados, ganadores.length, onFase, sonido, terminar]);
+
+  useEffect(() => {
+    controlRef.current = { fase, iniciar, saltar: terminar };
+  }, [controlRef, fase, iniciar, terminar]);
+
+  useEffect(() => {
+    onFase(""); // arranca con las luces normales
+    const ts = timers;
+    const corte = cortarRedoble;
+    return () => {
+      ts.current.forEach(clearTimeout);
+      corte.current();
+      controlRef.current = null;
+    };
+  }, [controlRef, onFase]);
+
+  const empate = ganadores.length > 1;
+
+  return (
+    <div className="relative w-full h-full flex flex-col items-center justify-center text-center">
+      {fase === "ganador" && ganadores.length > 0 && <div className="rayos" aria-hidden />}
+      {fase === "ganador" && ganadores.length > 0 && <div className="flash" aria-hidden />}
+
+      <p className="relative entra disco text-[5vh] mb-[3vh]" style={{ color: claro }}>
+        <span className="mr-[1.5vh]" aria-hidden>{cat.emoji}</span>
+        {cat.titulo}
+      </p>
+
+      {fase === "espera" && (
+        <div className="relative">
+          <p className="entra disco text-[min(9vw,14vh)] text-crema leading-tight">Y el premio es para…</p>
+          <p className="entra latido mt-[6vh] text-[2vh] text-lila" style={{ animationDelay: "0.8s" }}>
+            Tocá → para el redoble
+          </p>
+        </div>
+      )}
+
+      {fase === "girando" && (
+        <p className="relative disco ruleta-nombre text-[min(10vw,16vh)] leading-tight text-crema max-w-[85vw]" aria-live="off">
+          {nombre}
+        </p>
+      )}
+
+      {fase === "ganador" && ganadores.length === 0 && (
+        <p className="relative disco text-[8vh] text-crema">
+          {cat.tipo === "jurado" ? "El jurado todavía no eligió ganador." : "Nadie votó en esta categoría."}
+        </p>
+      )}
+
+      {fase === "ganador" && ganadores.length > 0 && (
+        <div className="relative flex flex-col items-center" aria-live="polite">
+          <div className="cae text-[13vh] leading-none mb-[2vh]" aria-hidden>
+            {empate ? "🤝" : "🏆"}
+          </div>
+          {empate && <p className="entra text-[3vh] text-oro mb-[1vh]">¡Empate!</p>}
+          <div className={`flex ${empate ? "gap-[6vw]" : ""} items-start justify-center`}>
+            {ganadores.map((g, k) => (
+              <div key={g.id} className="entra-grande max-w-[80vw]" style={{ animationDelay: `${0.15 + k * 0.2}s` }}>
+                {g.imagen && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={g.imagen} alt="" className="mx-auto max-h-[30vh] rounded-[2vh] mb-[3vh] shadow-2xl" />
+                )}
+                <p className={`disco oro-brillo leading-[0.95] ${empate ? "text-[min(8vw,12vh)]" : "text-[min(13vw,20vh)]"}`}>{g.nombre}</p>
+                {g.descripcion && (
+                  <p
+                    className={`mt-[3vh] text-crema leading-snug mx-auto ${
+                      g.descripcion.length > 70 ? "text-[3.4vh] max-w-[60vw]" : "text-[4.6vh] max-w-[70vw]"
+                    }`}
+                  >
+                    {esFrase(g) ? `“${g.descripcion}”` : g.descripcion}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+          <p className="entra mt-[4vh] text-[2.6vh] text-lila" style={{ animationDelay: "0.9s" }}>
+            {cat.tipo === "jurado"
+              ? "Elegido por el jurado"
+              : cat.tipo === "automatica"
+                ? ganadores[0].detalle
+                : `${ganadores[0].votos} ${ganadores[0].votos === 1 ? "voto" : "votos"} (${ganadores[0].porcentaje}%)`}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------- Resultados con barras ---------------- */
+function Resultados({ cat, claro }: { cat: CategoriaResultado; claro: string }) {
+  const filas = cat.resultados.slice(0, 8);
+  return (
+    <div className="w-full max-w-[75vw]">
+      <h2 className="entra disco text-[6vh] mb-[5vh]" style={{ color: claro }}>
+        {cat.titulo}: así quedó
+      </h2>
+      <ul className="space-y-[2.6vh]">
+        {filas.map((f, k) => (
+          <li key={f.id} className="entra" style={{ animationDelay: `${0.2 + k * 0.15}s` }}>
+            <div className="flex justify-between items-baseline gap-[2vw] mb-[1vh]">
+              <span className={`text-[3.4vh] font-extrabold truncate ${f.ganador ? "text-oro" : "text-crema"}`}>
+                {f.ganador && "👑 "}
+                {f.nombre}
+              </span>
+              <span className="text-[2.8vh] text-lila shrink-0">
+                {cat.tipo === "automatica" ? f.detalle : `${f.votos} (${f.porcentaje}%)`}
+              </span>
+            </div>
+            <div className="h-[2.2vh] rounded-full bg-white/10 overflow-hidden">
+              <div
+                className="h-full rounded-full barra-crecer"
+                style={{
+                  width: `${f.votos ? Math.max(f.porcentaje, 2) : 0}%`,
+                  background: f.ganador ? "linear-gradient(90deg,#b8860b,#ffd76a,#ffc93c)" : COLORES_ORGULLO[(k + 1) % 6],
+                  animationDelay: `${0.4 + k * 0.15}s`,
+                }}
+              />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/* ---------------- Cierre ---------------- */
+function Final({ cats, anio, sonido }: { cats: CategoriaResultado[]; anio: number; sonido: boolean }) {
+  useEffect(() => {
+    const t = setTimeout(() => {
+      celebrar();
+      if (sonido) fanfarria();
+    }, cats.length * 120 + 600);
+    return () => clearTimeout(t);
+  }, [cats.length, sonido]);
+  const columnas = cats.length > 10 ? 4 : cats.length > 4 ? 3 : 2;
+  return (
+    <div className="w-full max-w-[90vw] text-center">
+      <h2 className="entra-grande disco holo text-[min(10vw,15vh)] leading-none">Ganadores {anio}</h2>
+      <ul className="mt-[5vh] grid gap-[2vh] text-left" style={{ gridTemplateColumns: `repeat(${columnas}, minmax(0, 1fr))` }}>
+        {cats.map((c, k) => {
+          const g = c.resultados.filter((r) => r.ganador);
+          return (
+            <li
+              key={c.id}
+              className="entra rounded-[2.4vh] bg-white/[0.06] border border-white/10 p-[2vh] flex gap-[1.6vh] items-center"
+              style={{ animationDelay: `${0.4 + k * 0.12}s` }}
+            >
+              <span className="text-[5vh] leading-none" aria-hidden>{c.emoji}</span>
+              <span className="min-w-0">
+                <span className="block text-[2vh] truncate" style={{ color: FRANJA_CLARA[k % 6] }}>
+                  {c.titulo}
+                </span>
+                <span className="block text-[3vh] font-extrabold text-crema truncate">
+                  {g.length ? g.map((x) => x.nombre).join(" y ") : "—"}
+                </span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="entra mt-[5vh] text-[3vh] text-crema/85" style={{ animationDelay: `${cats.length * 0.12 + 0.8}s` }}>
+        Gracias por venir. Nos vemos el año que viene. 💅
+      </p>
+    </div>
+  );
+}
+
+/* ---------------- Controles (aparecen al mover el mouse) ---------------- */
+function Controles({
+  visible,
+  pasos,
+  i,
+  cats,
+  sonido,
+  onSonido,
+  onIr,
+  onAnterior,
+  onSiguiente,
+  onPantallaCompleta,
+}: {
+  visible: boolean;
+  pasos: Paso[];
+  i: number;
+  cats: CategoriaResultado[];
+  sonido: boolean;
+  onSonido: () => void;
+  onIr: (i: number) => void;
+  onAnterior: () => void;
+  onSiguiente: () => void;
+  onPantallaCompleta: () => void;
+}) {
+  const actual = pasos[i];
+  const nActual = "cat" in actual ? actual.n : actual.tipo === "final" ? cats.length : -1;
+  const boton = "rounded-full bg-white/10 hover:bg-white/20 px-4 py-2 text-sm font-semibold";
+  return (
+    <div
+      className={`absolute left-0 right-0 bottom-0 z-50 transition-opacity duration-300 ${visible ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="mx-auto max-w-5xl m-4 rounded-2xl bg-black/70 backdrop-blur px-4 py-3 flex flex-wrap items-center gap-3 text-crema">
+        <button className={boton} onClick={onAnterior} aria-label="Anterior">←</button>
+        <button className={boton} onClick={onSiguiente} aria-label="Siguiente">→</button>
+        <div className="flex gap-1 flex-1 min-w-[10rem]" aria-label="Categorías">
+          {cats.map((c, k) => (
+            <button
+              key={c.id}
+              title={c.titulo}
+              aria-label={`Ir a ${c.titulo}`}
+              onClick={() => onIr(pasos.findIndex((p) => "cat" in p && p.n === k))}
+              className="flex-1 h-2.5 rounded-full transition-colors"
+              style={{ background: k < nActual ? COLORES_ORGULLO[k % 6] : k === nActual ? FRANJA_CLARA[k % 6] : "rgba(255,255,255,.15)" }}
+            />
+          ))}
+        </div>
+        <button className={boton} onClick={onSonido}>{sonido ? "🔊 Sonido" : "🔇 Sin sonido"}</button>
+        <button className={boton} onClick={onPantallaCompleta}>Pantalla completa</button>
+        <button className={boton} onClick={() => onIr(0)}>Desde el principio</button>
+        <Link href="/gala" className={boton}>Salir</Link>
+        <p className="basis-full text-xs text-lila">
+          → o espacio: avanzar. ←: volver. F: pantalla completa. M: sonido. También podés hacer click en cualquier parte.
+        </p>
+      </div>
+    </div>
+  );
+}

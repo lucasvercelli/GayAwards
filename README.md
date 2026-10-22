@@ -12,8 +12,24 @@ Los premios del grupo. Funcionan con dos piezas:
 1. **Durante el mes** anotan frases en el canal como siempre: `@pepe: se me resbaló y se me metió`. Las que les gustan, las reaccionan.
 2. **El día 1 a las 12:00** el bot publica solo la encuesta del mes anterior con las 10 frases con más reacciones (si no llegan a 10 con reacciones, completa al azar). Dura 24 horas.
 3. **Cuando cierra**, el bot responde con la ganadora (o las empatadas, que pasan todas) y la manda a la página como nominada a **Puto de Oro**.
-4. **En diciembre** cargás o revisás los nominados de las otras categorías en `/admin` y abrís la votación.
-5. **La noche de la gala** cerrás la votación, publicás los resultados y abren `/gala`: cada categoría se revela con una ruleta de nombres y confeti.
+4. **En diciembre** cargás o revisás los nominados en `/admin`, elegís los ganadores de las categorías de jurado y abrís la votación.
+5. **La noche de la gala** cerrás la votación y abrís el **modo pantalla** (`/gala/pantalla`, botón en Admin) en la tele: intro, cada categoría con sus nominados, redoble, ganador con confeti y cierre con todos los ganadores. Se maneja con → / ← (o click), F para pantalla completa y M para el sonido. Si se recarga, sigue donde estaba. Si querés que cada uno lo vea en su celu, publicá los resultados y entran a `/gala`.
+6. **Después de la gala** prendés **Tu año** en Admin: cada uno ve su resumen tipo Wrapped en `/tu-anio` y lo puede guardar como imagen.
+
+## Categorías
+
+En Admin cada categoría tiene un tipo, y el orden de la lista (flechas ↑ ↓) es el orden de la votación y de la gala:
+
+- **Se vota**: la vota todo el grupo en la página (Dúo Gay, Puto de Oro, etc.).
+- **Elige el jurado**: cargan los nominados y marcan el ganador con **Elegir ganador**. No se vota; se revela en la gala.
+- **Automática**: la calcula el bot con lo que pasa en el canal. Ya vienen creadas:
+  - **Stalker de Oro**: el que más anotó a una misma persona.
+  - **Ovación de Oro**: la frase con más reacciones del año.
+  - **Reincidente**: el que más veces llegó a la encuesta del mes.
+  - **Frases Consecutivas**: más frases seguidas del mismo, sin que haya una frase de otra persona en el medio (no importa si fueron en días distintos).
+  - **Revelación del Año**: el que más creció en anotaciones respecto del año anterior. Necesita dos años de datos: este año aparece "sin datos" y no sale en la gala; arranca sola el año que viene.
+
+  También se puede crear una automática de "el más anotado" o "el que más anota" si alguna vez quieren que esas salgan solas.
 
 Si algún mes querés elegir las frases a mano, usá `/generar_encuesta` en Discord.
 
@@ -98,6 +114,8 @@ python -m unittest test_frases.py   # pruebas de la lógica
 
 - Next.js 16 + Tailwind 4, NextAuth con Discord, Drizzle + libSQL (archivo local o Turso).
 - `lib/db.ts` crea las tablas y carga las categorías iniciales. `lib/datos.ts` tiene las consultas.
-- Rutas para el bot: `POST /api/bot/ganadores` y `POST /api/bot/estadisticas`, protegidas con `Authorization: Bearer BOT_API_KEY`.
+- Rutas para el bot: `POST /api/bot/ganadores` y `POST /api/bot/estadisticas`, protegidas con `Authorization: Bearer BOT_API_KEY`. Las estadísticas incluyen los premios automáticos y los datos de "Tu año" de cada persona (guardados por ID de Discord).
+- `lib/premios.ts` arma los nominados de las categorías automáticas; `app/gala/pantalla` es el modo pantalla (sonidos sintetizados en `lib/sonidos.ts`, sin archivos).
+- El año de la edición es el actual, salvo en enero y febrero, que toma el anterior (por si la gala es a principio de año).
 - Las capturas que vienen de Discord se muestran por `/api/imagen/[id]`, que pide el mensaje de nuevo con el bot: los links de Discord vencen a las 24 horas y así nunca se rompen.
 - Admins de la página: solo los IDs de Discord de `ADMIN_DISCORD_IDS` (separados por coma). Se revisa en cada visita, así que agregar o sacar a alguien funciona al toque (después del redeploy).

@@ -7,6 +7,7 @@ const LINKS = [
   { href: "/", texto: "Votar" },
   { href: "/putoms", texto: "Putoms" },
   { href: "/gala", texto: "Gala" },
+  { href: "/tu-anio", texto: "Tu año" },
 ];
 
 /** Encabezado común de las páginas internas */

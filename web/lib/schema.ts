@@ -7,6 +7,9 @@ export const categorias = sqliteTable("categorias", {
   descripcion: text("descripcion").notNull().default(""),
   emoji: text("emoji").notNull().default("🏆"),
   orden: integer("orden").notNull().default(0),
+  // votacion: la vota todo el grupo | jurado: el ganador lo eligen los admins | automatica: la calcula el bot
+  tipo: text("tipo").notNull().default("votacion"),
+  clave: text("clave"), // para las automáticas: stalker, ovacion, reincidente, consecutivas, revelacion...
 });
 
 // Nominados de cada categoría
@@ -29,6 +32,7 @@ export const nominados = sqliteTable(
     autor: text("autor"), // quién la anotó
     votosEncuesta: integer("votos_encuesta"),
     origen: text("origen").notNull().default("manual"), // manual | mensual
+    ganadorJurado: integer("ganador_jurado").notNull().default(0), // en categorías de jurado
     creadoEn: integer("creado_en").notNull(),
   },
   (t) => [uniqueIndex("nominado_mensaje_unico").on(t.categoriaId, t.discordMessageId)]

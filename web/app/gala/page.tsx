@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
 import { Cargando, Marco } from "@/components/Marco";
@@ -7,8 +8,8 @@ import { Aviso } from "@/components/Aviso";
 import { COLORES_ORGULLO, FRANJA_CLARA, confetiGanador, pedir } from "@/lib/cliente";
 import type { Nominado } from "@/lib/datos";
 
-type Fila = Nominado & { votos: number; porcentaje: number; ganador: boolean };
-type Cat = { id: string; titulo: string; emoji: string; descripcion: string; totalVotos: number; resultados: Fila[] };
+type Fila = Nominado & { votos: number; porcentaje: number; ganador: boolean; detalle?: string };
+type Cat = { id: string; titulo: string; emoji: string; descripcion: string; tipo: string; totalVotos: number; resultados: Fila[] };
 type Resp = { publicados: boolean; votantes?: number; categorias?: Cat[] };
 
 export default function Gala() {
@@ -58,6 +59,14 @@ function Escenario() {
         <p className="mb-6 text-sm bg-oro/15 border border-oro/40 text-oro rounded-xl px-4 py-3">
           Vista previa: los resultados todavía no están publicados, solo los ven los admins.
         </p>
+      )}
+      {data?.user?.esAdmin && (
+        <div className="mb-8 flex flex-wrap items-center gap-3">
+          <Link href="/gala/pantalla" className="btn btn-chicle">
+            Abrir modo pantalla
+          </Link>
+          <span className="text-sm text-lila">Para pasarla en la tele: pantalla completa, sonido y control con teclado.</span>
+        </div>
       )}
       <div className="flex gap-1.5 mb-10" aria-hidden>
         {cats.map((c, k) => (
@@ -163,7 +172,7 @@ function Revelacion({
         {revelado && !girando && (
           <div className="relative aparecer" aria-live="polite">
             {ganadores.length === 0 ? (
-              <p className="text-2xl">Nadie votó en esta categoría.</p>
+              <p className="text-2xl">{cat.tipo === "jurado" ? "El jurado todavía no eligió ganador." : "Nadie votó en esta categoría."}</p>
             ) : (
               <>
                 {ganadores.map((g) => (
@@ -171,11 +180,16 @@ function Revelacion({
                     <p className="text-6xl mb-3" aria-hidden>{ganadores.length > 1 ? "🤝" : "👑"}</p>
                     <p className="disco holo text-4xl sm:text-6xl">{g.nombre}</p>
                     {g.origen === "mensual" && <p className="mt-3 text-2xl text-crema">“{g.descripcion}”</p>}
+                    {g.origen === "automatica" && <p className="mt-3 text-xl text-crema/90">{g.descripcion}</p>}
                   </div>
                 ))}
                 <p className="text-lila mt-2">
                   {ganadores.length > 1 ? "¡Empate! " : ""}
-                  {ganadores[0].votos} {ganadores[0].votos === 1 ? "voto" : "votos"}
+                  {cat.tipo === "jurado"
+                    ? "Elegido por el jurado"
+                    : cat.tipo === "automatica"
+                      ? ganadores[0].detalle
+                      : `${ganadores[0].votos} ${ganadores[0].votos === 1 ? "voto" : "votos"}`}
                 </p>
               </>
             )}
@@ -183,14 +197,14 @@ function Revelacion({
         )}
       </div>
 
-      {revelado && !girando && cat.totalVotos > 0 && (
+      {revelado && !girando && (cat.totalVotos > 0 || cat.tipo === "automatica") && (
         <ul className="mt-8 space-y-3">
           {cat.resultados.map((f, k) => (
             <li key={f.id}>
               <div className="flex justify-between gap-4 text-sm mb-1">
                 <span className={`truncate ${f.ganador ? "text-oro font-bold" : "text-crema/85"}`}>{etiqueta(f)}</span>
                 <span className="text-lila shrink-0">
-                  {f.votos} ({f.porcentaje}%)
+                  {cat.tipo === "automatica" ? f.detalle : `${f.votos} (${f.porcentaje}%)`}
                 </span>
               </div>
               <div className="h-3 rounded-full bg-noche overflow-hidden">

@@ -113,29 +113,66 @@ const CATEGORIAS_INICIALES = [
 
 export const CATEGORIA_MENSUAL = "puto-de-oro";
 
+// Columnas que se agregaron después: se suman solas a bases viejas
+const COLUMNAS_NUEVAS = [
+  "ALTER TABLE categorias ADD COLUMN tipo TEXT NOT NULL DEFAULT 'votacion'",
+  "ALTER TABLE categorias ADD COLUMN clave TEXT",
+  "ALTER TABLE nominados ADD COLUMN ganador_jurado INTEGER NOT NULL DEFAULT 0",
+];
+
+// Categorías que calcula el bot. Se crean una sola vez (si las borrás, no vuelven).
+const CATEGORIAS_AUTOMATICAS = [
+  { id: "stalker-de-oro", titulo: "Stalker de Oro", emoji: "👀", clave: "stalker", descripcion: "El que más anotó a una misma persona." },
+  { id: "ovacion-de-oro", titulo: "Ovación de Oro", emoji: "👏", clave: "ovacion", descripcion: "La frase con más reacciones del año." },
+  { id: "reincidente", titulo: "Reincidente", emoji: "🔁", clave: "reincidente", descripcion: "El que más veces llegó a la encuesta del mes." },
+  { id: "frases-consecutivas", titulo: "Frases Consecutivas", emoji: "💬", clave: "consecutivas", descripcion: "Más frases anotadas seguidas, sin que nadie más se meta en el medio." },
+  { id: "revelacion-del-anio", titulo: "Revelación del Año", emoji: "🌟", clave: "revelacion", descripcion: "El que más creció en anotaciones respecto del año pasado." },
+];
+
 async function preparar() {
   for (const sql of TABLAS) await client.execute(sql);
-
-  const hay = await client.execute("SELECT COUNT(*) AS n FROM categorias");
-  if (Number(hay.rows[0].n) > 0) return;
-
-  const ahora = Date.now();
-  for (const [i, c] of CATEGORIAS_INICIALES.entries()) {
-    await client.execute({
-      sql: "INSERT INTO categorias (id, titulo, descripcion, emoji, orden) VALUES (?, ?, ?, ?, ?)",
-      args: [c.id, c.titulo, c.descripcion, c.emoji, i + 1],
-    });
-    for (const n of c.nominados) {
-      await client.execute({
-        sql: "INSERT INTO nominados (categoria_id, nombre, descripcion, emoji, creado_en) VALUES (?, ?, ?, ?, ?)",
-        args: [c.id, n.nombre, n.descripcion, n.emoji, ahora],
-      });
+  for (const sql of COLUMNAS_NUEVAS) {
+    try {
+      await client.execute(sql);
+    } catch {
+      // la columna ya existía
     }
   }
-  await client.execute({
-    sql: "INSERT OR IGNORE INTO config (clave, valor) VALUES ('votacion_abierta', '0'), ('resultados_publicos', '0')",
-    args: [],
-  });
+
+  // Base nueva: categorías iniciales
+  const hay = await client.execute("SELECT COUNT(*) AS n FROM categorias");
+  if (Number(hay.rows[0].n) === 0) {
+    const ahora = Date.now();
+    for (const [i, c] of CATEGORIAS_INICIALES.entries()) {
+      await client.execute({
+        sql: "INSERT INTO categorias (id, titulo, descripcion, emoji, orden) VALUES (?, ?, ?, ?, ?)",
+        args: [c.id, c.titulo, c.descripcion, c.emoji, i + 1],
+      });
+      for (const n of c.nominados) {
+        await client.execute({
+          sql: "INSERT INTO nominados (categoria_id, nombre, descripcion, emoji, creado_en) VALUES (?, ?, ?, ?, ?)",
+          args: [c.id, n.nombre, n.descripcion, n.emoji, ahora],
+        });
+      }
+    }
+    await client.execute(
+      "INSERT OR IGNORE INTO config (clave, valor) VALUES ('votacion_abierta', '0'), ('resultados_publicos', '0'), ('tu_anio_publico', '0')"
+    );
+  }
+
+  // Categorías automáticas: se agregan al final, una sola vez
+  const auto = await client.execute("SELECT valor FROM config WHERE clave = 'categorias_automaticas_v1'");
+  if (!auto.rows.length) {
+    const max = await client.execute("SELECT COALESCE(MAX(orden), 0) AS m FROM categorias");
+    let orden = Number(max.rows[0].m);
+    for (const c of CATEGORIAS_AUTOMATICAS) {
+      await client.execute({
+        sql: "INSERT OR IGNORE INTO categorias (id, titulo, descripcion, emoji, orden, tipo, clave) VALUES (?, ?, ?, ?, ?, 'automatica', ?)",
+        args: [c.id, c.titulo, c.descripcion, c.emoji, ++orden, c.clave],
+      });
+    }
+    await client.execute("INSERT OR REPLACE INTO config (clave, valor) VALUES ('categorias_automaticas_v1', '1')");
+  }
 }
 
 /** Llamar antes de usar la base. Crea las tablas la primera vez. */

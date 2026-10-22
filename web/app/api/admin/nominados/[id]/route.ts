@@ -13,6 +13,7 @@ export async function PATCH(req: Request, ctx: RouteContext<"/api/admin/nominado
     emoji?: string;
     imagenUrl?: string | null;
     mes?: string | null;
+    ganadorJurado?: boolean;
   };
   const cambios: Partial<typeof nominados.$inferInsert> = {};
   if (b.nombre?.trim()) cambios.nombre = b.nombre.trim();
@@ -24,6 +25,7 @@ export async function PATCH(req: Request, ctx: RouteContext<"/api/admin/nominado
     if (mes && !/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) return error("El mes tiene que ser año-mes, por ejemplo 2026-09.");
     cambios.mes = mes;
   }
+  if (typeof b.ganadorJurado === "boolean") cambios.ganadorJurado = b.ganadorJurado ? 1 : 0;
   if (!Object.keys(cambios).length) return error("No hay nada para cambiar.");
   await dbLista();
   await db.update(nominados).set(cambios).where(eq(nominados.id, id));

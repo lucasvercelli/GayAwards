@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { db, dbLista, CATEGORIA_MENSUAL } from "@/lib/db";
 import { categorias, nominados, votos } from "@/lib/schema";
 import { error, json, soloAdmin } from "@/lib/api";
+import { CLAVES_AUTOMATICAS } from "@/lib/premios";
 
 export async function PATCH(req: Request, ctx: RouteContext<"/api/admin/categorias/[id]">) {
   const a = await soloAdmin();
@@ -12,12 +13,24 @@ export async function PATCH(req: Request, ctx: RouteContext<"/api/admin/categori
     descripcion?: string;
     emoji?: string;
     orden?: number;
+    tipo?: string;
+    clave?: string | null;
   };
   const cambios: Partial<typeof categorias.$inferInsert> = {};
   if (b.titulo?.trim()) cambios.titulo = b.titulo.trim();
   if (b.descripcion !== undefined) cambios.descripcion = b.descripcion.trim();
   if (b.emoji?.trim()) cambios.emoji = b.emoji.trim();
   if (typeof b.orden === "number") cambios.orden = b.orden;
+  if (b.tipo !== undefined) {
+    if (!["votacion", "jurado", "automatica"].includes(b.tipo)) return error("Tipo de categoría desconocido.");
+    if (id === CATEGORIA_MENSUAL && b.tipo !== "votacion") return error("Puto de Oro se vota: ahí caen los ganadores de cada mes.");
+    cambios.tipo = b.tipo;
+  }
+  if (b.clave !== undefined) {
+    if (b.clave && !(b.clave in CLAVES_AUTOMATICAS)) return error("Cálculo automático desconocido.");
+    cambios.clave = b.clave || null;
+  }
+  if (cambios.tipo === "automatica" && !cambios.clave) return error("Elegí qué calcula la categoría automática.");
   if (!Object.keys(cambios).length) return error("No hay nada para cambiar.");
   await dbLista();
   await db.update(categorias).set(cambios).where(eq(categorias.id, id));

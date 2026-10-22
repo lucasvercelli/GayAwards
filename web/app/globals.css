@@ -248,6 +248,228 @@ body {
   }
 }
 
+/* ===================== Modo pantalla (gala en la tele) ===================== */
+.escenario {
+  --acento: #ff4fcb;
+  --acento-claro: #ff9ad5;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 70% at 50% 115%, color-mix(in srgb, var(--acento) 38%, transparent), transparent 60%),
+    radial-gradient(80% 50% at 50% -10%, rgba(255, 255, 255, 0.07), transparent 70%),
+    #12061f;
+  transition: background 1.2s ease;
+  cursor: none;
+  user-select: none;
+}
+.escenario.con-cursor {
+  cursor: default;
+}
+
+/* Reflectores que barren desde arriba */
+.reflector {
+  position: absolute;
+  top: -12vh;
+  width: 34vw;
+  height: 140vh;
+  transform-origin: 50% 0;
+  background: linear-gradient(to bottom, var(--luz, rgba(255, 255, 255, 0.22)), transparent 75%);
+  clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%);
+  filter: blur(10px);
+  mix-blend-mode: screen;
+  opacity: 0.55;
+  pointer-events: none;
+  animation: reflector 9s ease-in-out infinite alternate;
+}
+.reflector.izq {
+  left: 4vw;
+  --luz: color-mix(in srgb, var(--acento-claro) 40%, transparent);
+  --desde: -24deg;
+  --hasta: 18deg;
+}
+.reflector.der {
+  right: 4vw;
+  --luz: rgba(170, 220, 255, 0.28);
+  --desde: 22deg;
+  --hasta: -16deg;
+  animation-delay: -4s;
+}
+.escenario[data-fase="suspenso"] .reflector {
+  animation-duration: 1.4s;
+  opacity: 0.8;
+}
+.escenario[data-fase="ganador"] .reflector {
+  animation: none;
+  opacity: 0.9;
+  transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.escenario[data-fase="ganador"] .reflector.izq {
+  transform: rotate(14deg);
+}
+.escenario[data-fase="ganador"] .reflector.der {
+  transform: rotate(-14deg);
+}
+@keyframes reflector {
+  from {
+    transform: rotate(var(--desde));
+  }
+  to {
+    transform: rotate(var(--hasta));
+  }
+}
+
+/* Rayos dorados detrás del ganador */
+.rayos {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 170vmax;
+  height: 170vmax;
+  translate: -50% -50%;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 201, 60, 0.22) 0deg 7deg, transparent 7deg 22deg);
+  mask: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.6) 22%, transparent 55%);
+  animation: rayos 24s linear infinite, aparecer-suave 1.2s ease-out both;
+  pointer-events: none;
+}
+@keyframes rayos {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes aparecer-suave {
+  from {
+    opacity: 0;
+  }
+}
+
+.flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  pointer-events: none;
+  animation: flash 0.9s ease-out forwards;
+  z-index: 30;
+}
+@keyframes flash {
+  from {
+    opacity: 0.95;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* Cortina de franjas entre categorías */
+.cortina {
+  position: absolute;
+  inset: -10vh -20vw;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  transform: skewX(-12deg);
+  pointer-events: none;
+  z-index: 40;
+}
+.cortina > span {
+  transform: translateY(-110%);
+  animation: cortina 1.25s cubic-bezier(0.7, 0, 0.3, 1) forwards;
+}
+.cortina > span:nth-child(1) { background: var(--color-rojo); animation-delay: 0s; }
+.cortina > span:nth-child(2) { background: var(--color-naranja); animation-delay: 0.05s; }
+.cortina > span:nth-child(3) { background: var(--color-amarillo); animation-delay: 0.1s; }
+.cortina > span:nth-child(4) { background: var(--color-verde); animation-delay: 0.15s; }
+.cortina > span:nth-child(5) { background: var(--color-azul); animation-delay: 0.2s; }
+.cortina > span:nth-child(6) { background: var(--color-violeta); animation-delay: 0.25s; }
+@keyframes cortina {
+  0% {
+    transform: translateY(-110%);
+  }
+  45%,
+  55% {
+    transform: translateY(0);
+  }
+  100% {
+    transform: translateY(110%);
+  }
+}
+
+/* Entradas */
+.entra {
+  opacity: 0;
+  animation: entra 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+@keyframes entra {
+  from {
+    opacity: 0;
+    transform: translateY(4vh) scale(0.96);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+.entra-grande {
+  opacity: 0;
+  animation: entra-grande 1s cubic-bezier(0.2, 1.4, 0.3, 1) forwards;
+}
+@keyframes entra-grande {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+    filter: blur(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+.cae {
+  animation: cae 0.9s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+@keyframes cae {
+  from {
+    transform: translateY(-60vh) rotate(-20deg);
+  }
+  to {
+    transform: none;
+  }
+}
+.flota {
+  animation: flota 4s ease-in-out infinite;
+}
+@keyframes flota {
+  50% {
+    transform: translateY(-1.5vh) rotate(3deg);
+  }
+}
+.latido {
+  animation: latido 1.2s ease-in-out infinite;
+}
+@keyframes latido {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* Nombre del ganador en oro brillante */
+.oro-brillo {
+  background: linear-gradient(100deg, #b8860b 0%, #ffd76a 20%, #fff6c9 32%, #ffc93c 45%, #b8860b 60%, #ffe08a 80%, #b8860b 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: holo 5s linear infinite;
+  filter: drop-shadow(0 0.4vh 0 rgba(0, 0, 0, 0.5)) drop-shadow(0 0 3vh rgba(255, 201, 60, 0.35));
+}
+
+.ruleta-nombre {
+  filter: blur(0.6px);
+  text-shadow: 0 0 2vh color-mix(in srgb, var(--acento) 60%, transparent);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -256,7 +478,10 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-  .holo {
+  .holo,
+  .oro-brillo,
+  .reflector,
+  .rayos {
     animation: none;
   }
 }

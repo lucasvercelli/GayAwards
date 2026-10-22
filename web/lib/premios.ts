@@ -1,0 +1,163 @@
+import { eq } from "drizzle-orm";
+import { db, dbLista } from "./db";
+import { config, estadisticas } from "./schema";
+
+/** Año de la edición: la gala de enero/febrero es del año anterior */
+export function anioEdicion(fecha = new Date()) {
+  return fecha.getMonth() <= 1 ? fecha.getFullYear() - 1 : fecha.getFullYear();
+}
+
+// Lo que calcula el bot (ver frases.py → calcular_premios)
+export type Premios = {
+  stalker: { autor: string; acusado: string; cantidad: number }[];
+  ovacion: { texto: string; acusado: string | null; autor: string; reacciones: number; url: string }[];
+  reincidente: { usuario: string; cantidad: number }[];
+  consecutivas: { usuario: string; cantidad: number; desde: string | null; hasta: string | null; url: string }[];
+};
+
+export type Persona = {
+  nombre: string;
+  anotado: number;
+  anoto: number;
+  fotos?: number;
+  frase_top: { texto: string; reacciones: number; autor: string; url: string } | null;
+  quien_mas: { nombre: string; cantidad: number } | null;
+  a_quien_mas: { nombre: string; cantidad: number } | null;
+  racha: number;
+  finalista: number;
+};
+
+export const CLAVES_AUTOMATICAS: Record<string, { nombre: string; explicacion: string }> = {
+  stalker: { nombre: "Stalker de Oro", explicacion: "El que más anotó a una misma persona." },
+  ovacion: { nombre: "Ovación de Oro", explicacion: "La frase con más reacciones." },
+  reincidente: { nombre: "Reincidente", explicacion: "El que más veces llegó a la encuesta del mes." },
+  consecutivas: { nombre: "Frases Consecutivas", explicacion: "Más frases seguidas sin que nadie se meta en el medio." },
+  revelacion: { nombre: "Revelación del Año", explicacion: "El que más creció en anotaciones respecto del año anterior." },
+  mas_anotado: { nombre: "El más anotado", explicacion: "Al que más mencionaron en frases." },
+  mas_anota: { nombre: "El que más anota", explicacion: "El que más mensajes mandó al canal." },
+};
+
+async function leerJson<T>(clave: string): Promise<T | null> {
+  await dbLista();
+  const [fila] = await db.select().from(config).where(eq(config.clave, clave));
+  if (!fila) return null;
+  try {
+    return JSON.parse(fila.valor) as T;
+  } catch {
+    return null;
+  }
+}
+
+export const leerPremios = (anio: number) => leerJson<Premios>(`premios_${anio}`);
+export const leerPersonas = (anio: number) => leerJson<Record<string, Persona>>(`personas_${anio}`);
+
+export type FilaAutomatica = {
+  id: number;
+  nombre: string;
+  descripcion: string;
+  emoji: string;
+  discordUrl: string | null;
+  valor: number;
+  detalle: string;
+};
+
+const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
+
+async function rankingDe(anio: number, tipo: string) {
+  await dbLista();
+  const filas = await db.select().from(estadisticas).where(eq(estadisticas.anio, anio));
+  return filas.filter((f) => f.tipo === tipo);
+}
+
+/**
+ * Nominados y valores de una categoría automática (los 5 primeros).
+ * `pendiente` explica por qué todavía no se puede calcular (por ejemplo Revelación el primer año).
+ */
+export async function filasAutomaticas(clave: string | null, anio: number): Promise<{ filas: FilaAutomatica[]; pendiente?: string }> {
+  const p = await leerPremios(anio);
+  let filas: Omit<FilaAutomatica, "id" | "emoji">[] = [];
+
+  switch (clave) {
+    case "stalker":
+      filas = (p?.stalker ?? []).map((x) => ({
+        nombre: x.autor,
+        descripcion: `Anotó ${plural(x.cantidad, "vez", "veces")} a ${x.acusado}.`,
+        discordUrl: null,
+        valor: x.cantidad,
+        detalle: `${x.cantidad} a ${x.acusado}`,
+      }));
+      break;
+    case "ovacion":
+      filas = (p?.ovacion ?? []).map((x) => ({
+        nombre: x.acusado ?? "Alguien",
+        descripcion: x.texto,
+        discordUrl: x.url,
+        valor: x.reacciones,
+        detalle: plural(x.reacciones, "reacción", "reacciones"),
+      }));
+      break;
+    case "reincidente":
+      filas = (p?.reincidente ?? []).map((x) => ({
+        nombre: x.usuario,
+        descripcion: `Llegó ${plural(x.cantidad, "vez", "veces")} a la encuesta del mes.`,
+        discordUrl: null,
+        valor: x.cantidad,
+        detalle: plural(x.cantidad, "vez finalista", "veces finalista"),
+      }));
+      break;
+    case "consecutivas":
+      filas = (p?.consecutivas ?? []).map((x) => ({
+        nombre: x.usuario,
+        descripcion: `${x.cantidad} frases seguidas${x.desde && x.hasta ? `, del ${fechaCorta(x.desde)} al ${fechaCorta(x.hasta)}` : ""}.`,
+        discordUrl: x.url,
+        valor: x.cantidad,
+        detalle: `${x.cantidad} seguidas`,
+      }));
+      break;
+    case "mas_anotado":
+    case "mas_anota": {
+      const r = await rankingDe(anio, clave === "mas_anotado" ? "menciones" : "mensajes");
+      filas = r.map((x) => ({
+        nombre: x.usuario,
+        descripcion: clave === "mas_anotado" ? `Lo anotaron ${plural(x.cantidad, "vez", "veces")}.` : `Mandó ${plural(x.cantidad, "mensaje", "mensajes")}.`,
+        discordUrl: null,
+        valor: x.cantidad,
+        detalle: clave === "mas_anotado" ? plural(x.cantidad, "vez", "veces") : plural(x.cantidad, "mensaje", "mensajes"),
+      }));
+      break;
+    }
+    case "revelacion": {
+      const antes = await rankingDe(anio - 1, "menciones");
+      if (!antes.length) {
+        return { filas: [], pendiente: `Necesita los datos de ${anio - 1} para comparar: se puede calcular desde ${anio + 1}.` };
+      }
+      const previo = new Map(antes.map((x) => [x.usuario, x.cantidad]));
+      const ahora = await rankingDe(anio, "menciones");
+      filas = ahora
+        .map((x) => {
+          const prev = previo.get(x.usuario) ?? 0;
+          return {
+            nombre: x.usuario,
+            descripcion: `Pasó de ${prev} a ${x.cantidad} anotaciones.`,
+            discordUrl: null,
+            valor: x.cantidad - prev,
+            detalle: `+${x.cantidad - prev}`,
+          };
+        })
+        .filter((x) => x.valor > 0);
+      break;
+    }
+    default:
+      return { filas: [], pendiente: "Esta categoría automática no tiene un cálculo elegido." };
+  }
+
+  filas.sort((a, b) => b.valor - a.valor);
+  const top = filas.slice(0, 5).map((f, i) => ({ ...f, id: -(i + 1), emoji: "🏅" }));
+  if (!top.length) return { filas: [], pendiente: "Todavía no hay datos: el bot los sube todos los días a las 5:00 (o con /estadisticas)." };
+  return { filas: top };
+}
+
+function fechaCorta(iso: string) {
+  const [, m, d] = iso.split("-");
+  return `${Number(d)}/${Number(m)}`;
+}

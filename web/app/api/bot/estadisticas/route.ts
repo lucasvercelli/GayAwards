@@ -26,6 +26,20 @@ export async function POST(req: Request) {
       await db.insert(estadisticas).values(filas.slice(i, i + 100));
     }
   }
+  // Premios automáticos y datos de "Tu año" (los calcula el bot)
+  const extra = b as unknown as { premios?: unknown; personas?: unknown };
+  for (const [nombre, valor] of [
+    ["premios", extra.premios],
+    ["personas", extra.personas],
+  ] as const) {
+    if (!valor) continue;
+    const texto = JSON.stringify(valor);
+    await db
+      .insert(config)
+      .values({ clave: `${nombre}_${anio}`, valor: texto })
+      .onConflictDoUpdate({ target: config.clave, set: { valor: texto } });
+  }
+
   const ahora = new Date().toISOString();
   await db
     .insert(config)

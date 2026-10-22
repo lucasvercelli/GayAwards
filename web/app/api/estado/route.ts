@@ -18,6 +18,6 @@ export async function GET() {
     config,
     misVotos,
     // Solo mostramos categorías que tengan algo para votar
-    categorias: categorias.filter((c) => c.nominados.length > 0),
+    categorias: categorias.filter((c) => c.tipo === "votacion" && c.nominados.length > 0),
   });
 }
