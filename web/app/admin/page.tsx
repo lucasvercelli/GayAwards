@@ -26,7 +26,7 @@ export default function Admin() {
       <Marco>
         <Aviso
           titulo="Esto es solo para admins"
-          texto="El panel lo ven los que tienen permiso de administrar el servidor de Discord."
+          texto={`El panel lo ven solo los admins de la página. Si tenés que ser uno, pasale tu ID de Discord a quien maneja la página: ${data?.user?.id ?? "?"}`}
           accion={<Link href="/" className="btn btn-fantasma">Volver a votar</Link>}
         />
       </Marco>

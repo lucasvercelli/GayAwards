@@ -100,4 +100,4 @@ python -m unittest test_frases.py   # pruebas de la lógica
 - `lib/db.ts` crea las tablas y carga las categorías iniciales. `lib/datos.ts` tiene las consultas.
 - Rutas para el bot: `POST /api/bot/ganadores` y `POST /api/bot/estadisticas`, protegidas con `Authorization: Bearer BOT_API_KEY`.
 - Las capturas que vienen de Discord se muestran por `/api/imagen/[id]`, que pide el mensaje de nuevo con el bot: los links de Discord vencen a las 24 horas y así nunca se rompen.
-- Admins: dueño del servidor, quienes tienen *Administrador* o *Gestionar servidor*, o los IDs de `ADMIN_DISCORD_IDS`. Se calcula al iniciar sesión; si te dan permisos nuevos, salí y volvé a entrar.
+- Admins de la página: solo los IDs de Discord de `ADMIN_DISCORD_IDS` (separados por coma). Se revisa en cada visita, así que agregar o sacar a alguien funciona al toque (después del redeploy).

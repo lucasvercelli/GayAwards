@@ -2,14 +2,12 @@ import type { NextAuthOptions } from "next-auth";
 import { getServerSession } from "next-auth";
 import DiscordProvider from "next-auth/providers/discord";
 
-// Permisos de Discord que te hacen admin de la página: Administrador o Gestionar servidor
-const PERM_ADMINISTRADOR = BigInt(0x8);
-const PERM_GESTIONAR_SERVIDOR = BigInt(0x20);
+type GuildParcial = { id: string };
 
-type GuildParcial = { id: string; owner: boolean; permissions: string };
-
-function lista(env?: string) {
-  return (env ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+/** Admins de la página: solo los IDs de Discord de ADMIN_DISCORD_IDS (separados por coma). */
+export function esAdminId(id?: string | null) {
+  if (!id) return false;
+  return (process.env.ADMIN_DISCORD_IDS ?? "").split(",").map((s) => s.trim()).includes(id);
 }
 
 export const authOptions: NextAuthOptions = {
@@ -49,7 +47,8 @@ export const authOptions: NextAuthOptions = {
   session: { strategy: "jwt" },
   pages: { error: "/" },
   callbacks: {
-    async signIn({ account, profile }) {
+    // Solo entran los miembros del servidor
+    async signIn({ account }) {
       const guildId = process.env.DISCORD_GUILD_ID;
       if (!guildId) return true; // sin servidor configurado entra cualquiera (útil para probar)
       if (!account?.access_token) return false;
@@ -61,15 +60,6 @@ export const authOptions: NextAuthOptions = {
       const guilds = (await res.json()) as GuildParcial[];
       const guild = guilds.find((g) => g.id === guildId);
       if (!guild) return "/?error=NoMiembro";
-
-      const perms = BigInt(guild.permissions ?? "0");
-      const esAdmin =
-        guild.owner ||
-        (perms & PERM_ADMINISTRADOR) !== BigInt(0) ||
-        (perms & PERM_GESTIONAR_SERVIDOR) !== BigInt(0) ||
-        lista(process.env.ADMIN_DISCORD_IDS).includes(String((profile as { id?: string } | undefined)?.id ?? ""));
-      // Lo guardamos en el account para leerlo en el callback jwt
-      (account as Record<string, unknown>).esAdmin = esAdmin;
       return true;
     },
     async jwt({ token, account, profile }) {
@@ -77,16 +67,14 @@ export const authOptions: NextAuthOptions = {
         const p = profile as { id: string; username: string; global_name?: string | null };
         token.discordId = p.id;
         token.name = p.global_name || p.username;
-        token.esAdmin =
-          Boolean((account as Record<string, unknown>).esAdmin) ||
-          lista(process.env.ADMIN_DISCORD_IDS).includes(p.id);
       }
       return token;
     },
     async session({ session, token }) {
       if (session.user) {
         session.user.id = String(token.discordId ?? "");
-        session.user.esAdmin = Boolean(token.esAdmin);
+        // Se calcula en cada pedido: si sacás a alguien de la lista, deja de ser admin al toque
+        session.user.esAdmin = esAdminId(session.user.id);
       }
       return session;
     },
