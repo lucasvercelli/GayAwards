@@ -287,37 +287,118 @@ function EditorCategoria({ cat, color, accion }: { cat: CategoriaConNominados; c
 
         <ul className="divide-y divide-lila/10">
           {cat.nominados.map((n) => (
-            <li key={n.id} className="py-3 flex gap-3 items-start">
-              <span className="text-2xl w-8 shrink-0" aria-hidden>{n.emoji}</span>
-              {n.imagen && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={n.imagen} alt="" className="w-16 h-16 object-cover rounded-lg shrink-0" />
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="font-bold">{n.nombre}</p>
-                <p className="text-sm text-crema/75 line-clamp-2">{n.descripcion}</p>
-                <p className="text-xs text-lila mt-1">
-                  {n.origen === "mensual" ? `Ganadora de ${nombreMes(n.mes)}` : "Cargado a mano"}
-                  {n.autor ? `, anotó ${n.autor}` : ""}
-                </p>
-              </div>
-              <button
-                className="text-sm text-lila hover:text-[var(--franja-0)] shrink-0"
-                aria-label={`Sacar a ${n.nombre}`}
-                onClick={() => {
-                  if (confirm(`¿Sacar a "${n.nombre}"? Se borran sus votos.`))
-                    accion(() => pedir(`/api/admin/nominados/${n.id}`, { method: "DELETE" }), "Nominado sacado");
-                }}
-              >
-                Sacar
-              </button>
-            </li>
+            <FilaNominado key={n.id} n={n} accion={accion} />
           ))}
         </ul>
 
         <NuevoNominado categoriaId={cat.id} accion={accion} />
       </div>
     </details>
+  );
+}
+
+function FilaNominado({ n, accion }: { n: Nominado; accion: Accion }) {
+  const [editando, setEditando] = useState(false);
+  const imagenPropia = n.imagen && !n.imagen.startsWith("/api/imagen/") ? n.imagen : "";
+  const inicial = { nombre: n.nombre, descripcion: n.descripcion, emoji: n.emoji, imagenUrl: imagenPropia, mes: n.mes ?? "" };
+  const [f, setF] = useState(inicial);
+
+  if (editando) {
+    return (
+      <li className="py-4">
+        <form
+          className="grid sm:grid-cols-[5rem_1fr_9rem] gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            accion(
+              () => pedir(`/api/admin/nominados/${n.id}`, { method: "PATCH", body: JSON.stringify(f) }),
+              "Cambios guardados"
+            ).then(() => setEditando(false));
+          }}
+        >
+          <input className={campo} value={f.emoji} onChange={(e) => setF({ ...f, emoji: e.target.value })} aria-label="Emoji" />
+          <input className={campo} value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} aria-label="Nombre (quién la dijo)" placeholder="Nombre" />
+          <input
+            className={campo}
+            value={f.mes}
+            onChange={(e) => setF({ ...f, mes: e.target.value })}
+            aria-label="Mes (AAAA-MM)"
+            placeholder="Mes: 2026-09"
+            pattern="\d{4}-\d{2}"
+            title="Año y mes, por ejemplo 2026-09. Vacío si no corresponde."
+          />
+          <textarea
+            className={`${campo} sm:col-span-3 min-h-20`}
+            value={f.descripcion}
+            onChange={(e) => setF({ ...f, descripcion: e.target.value })}
+            aria-label="Frase o descripción"
+            placeholder="Frase o descripción"
+          />
+          {!n.imagen?.startsWith("/api/imagen/") && (
+            <input
+              className={`${campo} sm:col-span-3`}
+              value={f.imagenUrl}
+              onChange={(e) => setF({ ...f, imagenUrl: e.target.value })}
+              aria-label="Link a una imagen"
+              placeholder="Link a una imagen (opcional)"
+            />
+          )}
+          <div className="sm:col-span-3 flex gap-2">
+            <button className="btn btn-chicle py-2" disabled={!f.nombre.trim()}>Guardar</button>
+            <button
+              type="button"
+              className="btn btn-fantasma py-2"
+              onClick={() => {
+                setF(inicial);
+                setEditando(false);
+              }}
+            >
+              Cancelar
+            </button>
+          </div>
+        </form>
+      </li>
+    );
+  }
+
+  return (
+    <li className="py-3 flex gap-3 items-start">
+      <span className="text-2xl w-8 shrink-0" aria-hidden>{n.emoji}</span>
+      {n.imagen && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={n.imagen} alt="" className="w-16 h-16 object-cover rounded-lg shrink-0" />
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="font-bold">{n.nombre}</p>
+        <p className="text-sm text-crema/75 line-clamp-2">{n.descripcion}</p>
+        <p className="text-xs text-lila mt-1">
+          {n.origen === "mensual" ? `Ganadora de ${nombreMes(n.mes)}` : "Cargado a mano"}
+          {n.autor ? `, anotó ${n.autor}` : ""}
+        </p>
+      </div>
+      <div className="flex gap-4 shrink-0">
+        <button
+          className="text-sm text-lila hover:text-crema"
+          aria-label={`Editar a ${n.nombre}`}
+          onClick={() => {
+            setF(inicial);
+            setEditando(true);
+          }}
+        >
+          Editar
+        </button>
+        <button
+          className="text-sm text-lila hover:text-[var(--franja-0)]"
+          aria-label={`Sacar a ${n.nombre}`}
+          onClick={() => {
+            if (confirm(`¿Sacar a "${n.nombre}"? Se borran sus votos.`))
+              accion(() => pedir(`/api/admin/nominados/${n.id}`, { method: "DELETE" }), "Nominado sacado");
+          }}
+        >
+          Sacar
+        </button>
+      </div>
+    </li>
   );
 }
 
