@@ -20,7 +20,7 @@
   --color-azul: #24408e;
   --color-violeta: #732982;
 
-  --font-disco: "Shrikhand", "Georgia", serif;
+  --font-disco: "Shrikhand", "Onest Variable", system-ui, sans-serif; /* Onest cubre cirílico y lo que Shrikhand no tiene */
   --font-sans: "Onest Variable", system-ui, sans-serif;
 }
 

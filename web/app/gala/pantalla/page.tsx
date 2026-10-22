@@ -351,6 +351,13 @@ function esFrase(f: FilaResultado) {
   return f.origen === "mensual" || (f.origen === "automatica" && Boolean(f.discordUrl) && f.descripcion.length > 0 && !/^\d/.test(f.descripcion));
 }
 
+// En los nominados no se muestran datos (cantidades, rachas): si no, se sabe quién gana antes del sobre.
+// Sí se muestran las frases y lo que escribieron a mano para las categorías de votación y jurado.
+function descripcionSinSpoiler(f: FilaResultado) {
+  if (f.origen !== "automatica") return f.descripcion;
+  return esFrase(f) ? f.descripcion : "";
+}
+
 function Nominados({ cat, claro, sonido }: { cat: CategoriaResultado; claro: string; sonido: boolean }) {
   const lista = cat.resultados;
   const cantidad = lista.length;
@@ -387,7 +394,7 @@ function Nominados({ cat, claro, sonido }: { cat: CategoriaResultado; claro: str
               {f.origen !== "automatica" && f.emoji && !f.imagen && <span className="mr-[1vh]">{f.emoji}</span>}
               {f.nombre}
             </p>
-            {f.descripcion && (
+            {descripcionSinSpoiler(f) && (
               <p className={`text-crema/90 leading-snug ${compacto ? "text-[2.1vh] line-clamp-2" : "text-[2.9vh] line-clamp-3"}`}>
                 {esFrase(f) ? `“${f.descripcion}”` : f.descripcion}
               </p>
@@ -486,6 +493,8 @@ function Revelacion({
   }, [controlRef, onFase]);
 
   const empate = ganadores.length > 1;
+  const muchos = ganadores.length > 2;
+  const colsEmpate = ganadores.length <= 3 ? ganadores.length : ganadores.length === 4 ? 2 : ganadores.length <= 6 ? 3 : 4;
 
   return (
     <div className="relative w-full h-full flex flex-col items-center justify-center text-center">
@@ -520,18 +529,53 @@ function Revelacion({
 
       {fase === "ganador" && ganadores.length > 0 && (
         <div className="relative flex flex-col items-center" aria-live="polite">
-          <div className="cae text-[13vh] leading-none mb-[2vh]" aria-hidden>
+          <div className={`cae leading-none ${muchos ? "text-[8vh] mb-[1vh]" : "text-[13vh] mb-[2vh]"}`} aria-hidden>
             {empate ? "🤝" : "🏆"}
           </div>
-          {empate && <p className="entra text-[3vh] text-oro mb-[1vh]">¡Empate!</p>}
-          <div className={`flex ${empate ? "gap-[6vw]" : ""} items-start justify-center`}>
-            {ganadores.map((g, k) => (
-              <div key={g.id} className="entra-grande max-w-[80vw]" style={{ animationDelay: `${0.15 + k * 0.2}s` }}>
+          {empate && (
+            <p className="entra text-[3.4vh] font-bold text-oro mb-[2.5vh]">
+              ¡Empate{muchos ? ` entre ${ganadores.length}` : ""}!
+            </p>
+          )}
+          {empate ? (
+            <ul className="flex flex-wrap justify-center items-start gap-x-[4vw] gap-y-[3vh] w-[88vw] max-h-[52vh]">
+              {ganadores.map((g, k) => (
+                <li
+                  key={g.id}
+                  className="entra-grande min-w-0"
+                  style={{ animationDelay: `${0.15 + k * 0.15}s`, flexBasis: `calc(${100 / colsEmpate}% - 4vw)` }}
+                >
+                  {!muchos && g.imagen && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={g.imagen} alt="" className="mx-auto max-h-[22vh] rounded-[2vh] mb-[2vh] shadow-2xl" />
+                  )}
+                  <p
+                    className={`disco oro-brillo leading-[1] break-words ${
+                      ganadores.length <= 2
+                        ? "text-[min(7vw,11vh)]"
+                        : ganadores.length <= 4
+                          ? "text-[min(5.5vw,8.5vh)]"
+                          : "text-[min(3.8vw,6vh)]"
+                    }`}
+                  >
+                    {g.nombre}
+                  </p>
+                  {!muchos && g.descripcion && (
+                    <p className="mt-[2vh] text-crema leading-snug text-[2.8vh] line-clamp-4">
+                      {esFrase(g) ? `“${g.descripcion}”` : g.descripcion}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            ganadores.map((g) => (
+              <div key={g.id} className="entra-grande max-w-[80vw]" style={{ animationDelay: "0.15s" }}>
                 {g.imagen && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={g.imagen} alt="" className="mx-auto max-h-[30vh] rounded-[2vh] mb-[3vh] shadow-2xl" />
                 )}
-                <p className={`disco oro-brillo leading-[0.95] ${empate ? "text-[min(8vw,12vh)]" : "text-[min(13vw,20vh)]"}`}>{g.nombre}</p>
+                <p className="disco oro-brillo leading-[0.95] text-[min(13vw,20vh)] break-words">{g.nombre}</p>
                 {g.descripcion && (
                   <p
                     className={`mt-[3vh] text-crema leading-snug mx-auto ${
@@ -542,8 +586,8 @@ function Revelacion({
                   </p>
                 )}
               </div>
-            ))}
-          </div>
+            ))
+          )}
           <p className="entra mt-[4vh] text-[2.6vh] text-lila" style={{ animationDelay: "0.9s" }}>
             {cat.tipo === "jurado"
               ? "Elegido por el jurado"
@@ -595,6 +639,10 @@ function Resultados({ cat, claro }: { cat: CategoriaResultado; claro: string }) 
 }
 
 /* ---------------- Cierre ---------------- */
+function juntar(nombres: string[]) {
+  return nombres.length <= 1 ? nombres.join("") : `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}`;
+}
+
 function Final({ cats, anio, sonido }: { cats: CategoriaResultado[]; anio: number; sonido: boolean }) {
   useEffect(() => {
     const t = setTimeout(() => {
@@ -621,8 +669,8 @@ function Final({ cats, anio, sonido }: { cats: CategoriaResultado[]; anio: numbe
                 <span className="block text-[2vh] truncate" style={{ color: FRANJA_CLARA[k % 6] }}>
                   {c.titulo}
                 </span>
-                <span className="block text-[3vh] font-extrabold text-crema truncate">
-                  {g.length ? g.map((x) => x.nombre).join(" y ") : "—"}
+                <span className={`block font-extrabold text-crema leading-tight ${g.length > 2 ? "text-[2.2vh]" : "text-[3vh]"}`}>
+                  {g.length ? juntar(g.map((x) => x.nombre)) : "—"}
                 </span>
               </span>
             </li>

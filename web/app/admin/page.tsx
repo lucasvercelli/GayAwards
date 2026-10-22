@@ -16,6 +16,23 @@ type Panel = {
   discordConfigurado: boolean;
 };
 
+type Persona = { id: string; nombre: string };
+type Correcciones = {
+  anio: number;
+  dialogos: {
+    message_id: string;
+    url: string;
+    texto: string;
+    autor: string;
+    fecha: string;
+    tipo?: "dialogo" | "dudosa" | "corregida";
+    hablantes: Persona[];
+    acusado_id: string | null;
+  }[];
+  correcciones: { messageId: string; acusadoId: string | null; acusadoNombre: string | null; texto: string | null; url: string | null }[];
+  personas: Persona[];
+};
+
 const TIPOS: Record<string, string> = {
   votacion: "Se vota",
   jurado: "Elige el jurado",
@@ -58,17 +75,23 @@ function PanelAdmin() {
   const [p, setP] = useState<Panel | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [corr, setCorr] = useState<Correcciones | null>(null);
 
   const cargar = useCallback(async () => {
     try {
-      setP(await pedir<Panel>("/api/admin"));
+      const [panel, c] = await Promise.all([pedir<Panel>("/api/admin"), pedir<Correcciones>("/api/admin/correcciones")]);
+      setP(panel);
+      setCorr(c);
     } catch (e) {
       setError((e as Error).message);
     }
   }, []);
   useEffect(() => {
-    pedir<Panel>("/api/admin")
-      .then(setP)
+    Promise.all([pedir<Panel>("/api/admin"), pedir<Correcciones>("/api/admin/correcciones")])
+      .then(([panel, c]) => {
+        setP(panel);
+        setCorr(c);
+      })
       .catch((e: Error) => setError(e.message));
   }, []);
 
@@ -206,6 +229,7 @@ function PanelAdmin() {
               anio={p.resultados.anio}
               color={FRANJA_CLARA[i % 6]}
               accion={accion}
+              personas={corr?.personas ?? []}
               onSubir={i > 0 ? () => mover(i, -1) : undefined}
               onBajar={i < p.categorias.length - 1 ? () => mover(i, 1) : undefined}
             />
@@ -213,6 +237,9 @@ function PanelAdmin() {
         </div>
         <NuevaCategoria accion={accion} />
       </section>
+
+      {/* Para quién cuenta cada frase */}
+      {corr && <SeccionCorrecciones c={corr} accion={accion} />}
 
       {/* Quién votó */}
       <section>
@@ -296,6 +323,7 @@ function EditorCategoria({
   anio,
   color,
   accion,
+  personas,
   onSubir,
   onBajar,
 }: {
@@ -304,6 +332,7 @@ function EditorCategoria({
   anio: number;
   color: string;
   accion: Accion;
+  personas: Persona[];
   onSubir?: () => void;
   onBajar?: () => void;
 }) {
@@ -429,7 +458,7 @@ function EditorCategoria({
               )}
               <ul className="divide-y divide-lila/10">
                 {cat.nominados.map((n) => (
-                  <FilaNominado key={n.id} n={n} jurado={cat.tipo === "jurado"} accion={accion} />
+                  <FilaNominado key={n.id} n={n} jurado={cat.tipo === "jurado"} accion={accion} personas={personas} />
                 ))}
               </ul>
               <NuevoNominado categoriaId={cat.id} accion={accion} />
@@ -465,7 +494,7 @@ function VistaAutomatica({ resultado, anio }: { resultado?: CategoriaResultado; 
   );
 }
 
-function FilaNominado({ n, jurado, accion }: { n: Nominado; jurado: boolean; accion: Accion }) {
+function FilaNominado({ n, jurado, accion, personas }: { n: Nominado; jurado: boolean; accion: Accion; personas: Persona[] }) {
   const [editando, setEditando] = useState(false);
   const imagenPropia = n.imagen && !n.imagen.startsWith("/api/imagen/") ? n.imagen : "";
   const inicial = { nombre: n.nombre, descripcion: n.descripcion, emoji: n.emoji, imagenUrl: imagenPropia, mes: n.mes ?? "" };
@@ -546,6 +575,31 @@ function FilaNominado({ n, jurado, accion }: { n: Nominado; jurado: boolean; acc
           {n.origen === "mensual" ? `Ganadora de ${nombreMes(n.mes)}` : "Cargado a mano"}
           {n.autor ? `, anotó ${n.autor}` : ""}
         </p>
+        {n.origen === "mensual" && (
+          <label className={`mt-2 flex flex-wrap items-center gap-2 text-xs ${n.discordUserId ? "text-lila" : "text-oro"}`}>
+            {n.discordUserId ? "Es de" : "Sin vincular a nadie (Tu año no la encuentra). Es de"}
+            <select
+              className="bg-noche border border-lila/30 rounded-md px-2 py-1 text-crema"
+              value={n.discordUserId ?? ""}
+              onChange={(e) =>
+                accion(
+                  () => pedir(`/api/admin/nominados/${n.id}`, { method: "PATCH", body: JSON.stringify({ discordUserId: e.target.value || null }) }),
+                  "Ganadora vinculada"
+                )
+              }
+            >
+              <option value="">Elegí a quién…</option>
+              {n.discordUserId && !personas.some((p) => p.id === n.discordUserId) && (
+                <option value={n.discordUserId}>{n.nombre}</option>
+              )}
+              {personas.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.nombre}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
       <div className="flex flex-wrap justify-end gap-x-4 gap-y-1 shrink-0">
         {jurado && (
@@ -645,5 +699,198 @@ function NuevaCategoria({ accion }: { accion: Accion }) {
         </button>
       </div>
     </form>
+  );
+}
+
+function SeccionCorrecciones({ c, accion }: { c: Correcciones; accion: Accion }) {
+  const [verTodos, setVerTodos] = useState(false);
+  const [filtro, setFiltro] = useState<"pendientes" | "todas">("pendientes");
+  const [link, setLink] = useState("");
+  const [quien, setQuien] = useState("");
+  const corregidas = new Map(c.correcciones.map((x) => [x.messageId, x]));
+  const pendientes = c.dialogos.filter((d) => !corregidas.has(d.message_id));
+  const lista = filtro === "pendientes" ? pendientes : c.dialogos;
+  const dialogos = verTodos ? lista : lista.slice(0, 12);
+
+  const elegir = (messageId: string, persona: Persona | null, extra: { texto?: string; url?: string } = {}) =>
+    accion(
+      () =>
+        pedir("/api/admin/correcciones", {
+          method: "POST",
+          body: JSON.stringify({ messageId, acusadoId: persona?.id ?? null, acusadoNombre: persona?.nombre ?? null, ...extra }),
+        }),
+      persona ? `Ahora cuenta para ${persona.nombre}` : "Esa frase ya no cuenta"
+    );
+  const automatico = (messageId: string) =>
+    accion(() => pedir("/api/admin/correcciones", { method: "DELETE", body: JSON.stringify({ messageId }) }), "Volvió a lo automático");
+
+  const sueltas = c.correcciones.filter((x) => !c.dialogos.some((d) => d.message_id === x.messageId));
+
+  return (
+    <section>
+      <h2 className="text-2xl font-extrabold">Para quién cuenta cada frase</h2>
+      <p className="text-lila mt-1 max-w-2xl">
+        Una frase cuenta para quien aparece como &quot;@persona :&quot;. Si hablan varios, cuenta para el último. Acá
+        aparecen esos diálogos y las <b>dudosas</b>: mensajes que arroban a alguien sin el formato, o que dicen
+        &quot;nombre: frase&quot; sin arrobar. Las dudosas no cuentan hasta que les den el visto bueno. Los cambios se
+        aplican la próxima vez que el bot recalcula (todos los días a las 5:00 o con{" "}
+        <code className="text-chicle">/estadisticas</code>).
+      </p>
+
+      <div className="mt-4 flex gap-2 text-sm" role="tablist">
+        {(
+          [
+            ["pendientes", `Sin revisar (${pendientes.length})`],
+            ["todas", `Todas (${c.dialogos.length})`],
+          ] as const
+        ).map(([k, t]) => (
+          <button
+            key={k}
+            role="tab"
+            aria-selected={filtro === k}
+            onClick={() => setFiltro(k)}
+            className={`rounded-full px-4 py-1.5 border ${filtro === k ? "bg-crema text-noche border-crema font-bold" : "border-lila/30 hover:border-crema"}`}
+          >
+            {t}
+          </button>
+        ))}
+      </div>
+
+      {lista.length === 0 ? (
+        <p className="mt-4 text-crema/70">
+          {c.dialogos.length === 0
+            ? `Todavía no hay frases para revisar en ${c.anio}. Aparecen cuando el bot sube las estadísticas.`
+            : "Nada pendiente. Están todas revisadas."}
+        </p>
+      ) : (
+        <ul className="mt-6 space-y-3">
+          {dialogos.map((d) => {
+            const cor = corregidas.get(d.message_id);
+            const actual = cor ? cor.acusadoId : d.tipo === "dudosa" ? null : d.acusado_id ?? d.hablantes.at(-1)?.id ?? null;
+            const otros = c.personas.filter((p) => !d.hablantes.some((h) => h.id === p.id));
+            return (
+              <li key={d.message_id} className="rounded-2xl bg-terciopelo p-4">
+                <p className="text-[0.7rem] uppercase tracking-widest font-bold mb-1 text-lila">
+                  {d.tipo === "dudosa" ? (cor ? "Dudosa" : <span className="text-oro">Dudosa: no cuenta hasta que la revisen</span>) : d.tipo === "corregida" ? "Corregida" : "Diálogo"}
+                </p>
+                <p className="whitespace-pre-line text-crema/90">{d.texto}</p>
+                <p className="text-xs text-lila mt-2">
+                  {d.fecha.split("-").reverse().join("/")}, anotó {d.autor}.{" "}
+                  <a href={d.url} target="_blank" rel="noreferrer" className="underline decoration-dotted hover:text-crema">
+                    ver en Discord
+                  </a>
+                  {cor && <span className="ml-2 text-oro">Corregida a mano</span>}
+                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                  <span className="text-lila">Cuenta para:</span>
+                  {d.hablantes.map((h) => (
+                    <button
+                      key={h.id}
+                      onClick={() => elegir(d.message_id, h, { texto: d.texto, url: d.url })}
+                      className={`rounded-full px-3 py-1 border ${actual === h.id ? "bg-chicle text-noche border-chicle font-bold" : "border-lila/30 hover:border-crema"}`}
+                    >
+                      {h.nombre}
+                    </button>
+                  ))}
+                  <select
+                    aria-label="Otra persona"
+                    className={`rounded-full px-3 py-1 border bg-noche ${actual && otros.some((p) => p.id === actual) ? "border-chicle text-chicle font-bold" : "border-lila/30"}`}
+                    value={actual && otros.some((p) => p.id === actual) ? actual : ""}
+                    onChange={(e) => {
+                      const p = otros.find((x) => x.id === e.target.value);
+                      if (p) elegir(d.message_id, p, { texto: d.texto, url: d.url });
+                    }}
+                  >
+                    <option value="">{d.hablantes.length ? "Otra persona…" : "Elegí a quién…"}</option>
+                    {otros.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.nombre}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    onClick={() => elegir(d.message_id, null, { texto: d.texto, url: d.url })}
+                    className={`rounded-full px-3 py-1 border ${cor && !cor.acusadoId ? "bg-rojo text-crema border-rojo font-bold" : "border-lila/30 hover:border-crema"}`}
+                  >
+                    No cuenta
+                  </button>
+                  {cor && (
+                    <button onClick={() => automatico(d.message_id)} className="text-xs underline text-lila hover:text-crema ml-2">
+                      Volver a lo automático
+                    </button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {lista.length > 12 && (
+        <button className="mt-3 text-sm underline text-lila hover:text-crema" onClick={() => setVerTodos(!verTodos)}>
+          {verTodos ? "Ver menos" : `Ver las ${lista.length}`}
+        </button>
+      )}
+
+      <form
+        className="mt-8 rounded-2xl border-2 border-dashed border-lila/20 p-5 grid sm:grid-cols-[1fr_14rem_auto] gap-3 items-center"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const persona = c.personas.find((p) => p.id === quien) ?? null;
+          accion(
+            () =>
+              pedir("/api/admin/correcciones", {
+                method: "POST",
+                body: JSON.stringify({ link, acusadoId: persona?.id ?? null, acusadoNombre: persona?.nombre ?? null }),
+              }),
+            "Frase corregida"
+          ).then(() => {
+            setLink("");
+            setQuien("");
+          });
+        }}
+      >
+        <p className="sm:col-span-3 font-semibold">Corregir otra frase</p>
+        <input
+          className={campo}
+          placeholder="Link del mensaje de Discord"
+          value={link}
+          onChange={(e) => setLink(e.target.value)}
+          aria-label="Link del mensaje"
+        />
+        <select className={campo} value={quien} onChange={(e) => setQuien(e.target.value)} aria-label="Para quién cuenta">
+          <option value="">No cuenta</option>
+          {c.personas.map((p) => (
+            <option key={p.id} value={p.id}>
+              Cuenta para {p.nombre}
+            </option>
+          ))}
+        </select>
+        <button className="btn btn-fantasma py-2" disabled={!link.trim()}>
+          Guardar
+        </button>
+      </form>
+
+      {sueltas.length > 0 && (
+        <ul className="mt-4 space-y-2 text-sm">
+          {sueltas.map((x) => (
+            <li key={x.messageId} className="flex flex-wrap gap-3 items-center">
+              <span className="text-crema/85">
+                {x.url ? (
+                  <a href={x.url} target="_blank" rel="noreferrer" className="underline decoration-dotted">
+                    Mensaje {x.messageId.slice(-6)}
+                  </a>
+                ) : (
+                  `Mensaje ${x.messageId.slice(-6)}`
+                )}
+                : {x.acusadoId ? `cuenta para ${x.acusadoNombre ?? x.acusadoId}` : "no cuenta"}
+              </span>
+              <button onClick={() => automatico(x.messageId)} className="text-xs underline text-lila hover:text-crema">
+                Volver a lo automático
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

@@ -30,7 +30,8 @@ export async function GET(req: NextRequest) {
 
   const meses = persona
     ? (await ganadoresDelAnio(anio))
-        .filter((g) => normal(g.nombre) === normal(persona.nombre))
+        // Por ID de Discord; si el ganador no está vinculado, por nombre
+        .filter((g) => (g.discordUserId ? g.discordUserId === id : normal(g.nombre) === normal(persona.nombre)))
         .map((g) => ({ mes: g.mes, frase: g.descripcion }))
     : [];
 

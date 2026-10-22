@@ -33,6 +33,7 @@ export const nominados = sqliteTable(
     votosEncuesta: integer("votos_encuesta"),
     origen: text("origen").notNull().default("manual"), // manual | mensual
     ganadorJurado: integer("ganador_jurado").notNull().default(0), // en categorías de jurado
+    discordUserId: text("discord_user_id"), // a quién corresponde (para "Tu año"), si se sabe
     creadoEn: integer("creado_en").notNull(),
   },
   (t) => [uniqueIndex("nominado_mensaje_unico").on(t.categoriaId, t.discordMessageId)]
@@ -62,6 +63,16 @@ export const estadisticas = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.anio, t.tipo, t.usuario] })]
 );
+
+// Frases corregidas a mano: para quién cuenta (o null = no cuenta)
+export const correcciones = sqliteTable("correcciones", {
+  messageId: text("message_id").primaryKey(),
+  acusadoId: text("acusado_id"),
+  acusadoNombre: text("acusado_nombre"),
+  texto: text("texto"),
+  url: text("url"),
+  actualizadoEn: integer("actualizado_en").notNull(),
+});
 
 // Configuración clave/valor (votación abierta, resultados públicos, etc.)
 export const config = sqliteTable("config", {

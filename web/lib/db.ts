@@ -118,6 +118,15 @@ const COLUMNAS_NUEVAS = [
   "ALTER TABLE categorias ADD COLUMN tipo TEXT NOT NULL DEFAULT 'votacion'",
   "ALTER TABLE categorias ADD COLUMN clave TEXT",
   "ALTER TABLE nominados ADD COLUMN ganador_jurado INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE nominados ADD COLUMN discord_user_id TEXT",
+  `CREATE TABLE IF NOT EXISTS correcciones (
+    message_id TEXT PRIMARY KEY,
+    acusado_id TEXT,
+    acusado_nombre TEXT,
+    texto TEXT,
+    url TEXT,
+    actualizado_en INTEGER NOT NULL
+  )`,
 ];
 
 // Categorías que calcula el bot. Se crean una sola vez (si las borrás, no vuelven).

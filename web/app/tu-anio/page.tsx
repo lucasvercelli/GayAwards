@@ -167,7 +167,7 @@ function armar(d: Required<Datos>): Historia[] {
         <>
           <p className={`${titulo} entra`}>Tu frase más festejada</p>
           <blockquote
-            className={`disco mt-6 leading-[1.05] entra-grande ${ft.texto.length > 70 ? "text-[clamp(1.8rem,7vw,3.2rem)]" : "text-[clamp(2.4rem,10vw,4.8rem)]"}`}
+            className={`disco mt-6 leading-[1.08] entra-grande break-words ${tamanoFrase(ft.texto)}`}
             style={{ animationDelay: "0.3s" }}
           >
             “{ft.texto}”
@@ -278,6 +278,16 @@ function armar(d: Required<Datos>): Historia[] {
   return h;
 }
 
+// Cuanto más larga la frase, más chica la letra (si no, se pisa con la barra de arriba)
+function tamanoFrase(t: string) {
+  const n = t.length;
+  if (n <= 30) return "text-[clamp(2.4rem,10vw,4.6rem)]";
+  if (n <= 60) return "text-[clamp(2rem,8vw,3.6rem)]";
+  if (n <= 100) return "text-[clamp(1.6rem,6.2vw,2.8rem)]";
+  if (n <= 160) return "text-[clamp(1.35rem,5vw,2.2rem)]";
+  return "text-[clamp(1.1rem,4vw,1.7rem)]";
+}
+
 function Historias({
   d,
   admin,
@@ -348,14 +358,18 @@ function Historias({
         ))}
       </div>
       <div className="absolute top-6 left-0 right-0 z-20 flex justify-between items-center px-4 max-w-xl mx-auto">
-        <span className="disco holo text-lg">Gay Awards {d.anio}</span>
+        {/* En la tarjeta final el título ya está adentro de la tarjeta */}
+        <span className={`disco holo text-lg ${esFinal ? "invisible" : ""}`}>Gay Awards {d.anio}</span>
         <Link href="/" className="text-sm text-crema/80 hover:text-crema px-2 py-1" onClick={(e) => e.stopPropagation()}>
           Cerrar ✕
         </Link>
       </div>
 
-      <div className="relative h-full max-w-xl mx-auto px-6 flex flex-col justify-center" key={i}>
-        {esFinal ? <Resumen d={d} admin={admin} onDeNuevo={() => setI(0)} /> : historias[i].contenido}
+      {/* El contenido vive entre la barra de arriba y la ayuda de abajo; si no entra, se scrollea */}
+      <div className={`absolute inset-x-0 top-16 z-10 overflow-y-auto ${esFinal ? "bottom-0" : "bottom-12"}`} key={i}>
+        <div className="min-h-full max-w-xl mx-auto px-6 py-4 flex flex-col justify-center">
+          {esFinal ? <Resumen d={d} admin={admin} onDeNuevo={() => setI(0)} /> : historias[i].contenido}
+        </div>
       </div>
 
       {!esFinal && (
@@ -418,7 +432,11 @@ function Resumen({
         </div>
         <p className="disco holo text-2xl">Gay Awards {d.anio}</p>
         <p className="disco text-[clamp(2.6rem,12vw,4rem)] leading-none mt-3 break-words">{p.nombre}</p>
-        {p.frase_top && <p className="mt-4 text-lg italic text-crema/90">“{p.frase_top.texto}”</p>}
+        {p.frase_top && (
+          <p className={`mt-4 italic text-crema/90 line-clamp-4 ${p.frase_top.texto.length > 90 ? "text-base" : "text-lg"}`}>
+            “{p.frase_top.texto}”
+          </p>
+        )}
         <dl className="mt-6 grid grid-cols-2 gap-x-4 gap-y-3">
           {filas.map(([k, v], n) => (
             <div key={k}>

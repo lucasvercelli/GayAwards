@@ -6,6 +6,7 @@ import { error, esElBot, json } from "@/lib/api";
 type Ganador = {
   texto: string;
   acusado?: string | null;
+  acusado_id?: string | null;
   autor?: string | null;
   url?: string | null;
   channel_id?: string | null;
@@ -49,6 +50,7 @@ export async function POST(req: Request) {
       autor: g.autor ?? null,
       votosEncuesta: g.votos ?? null,
       origen: "mensual",
+      ...(g.acusado_id ? { discordUserId: g.acusado_id } : {}),
     };
     // Si el bot lo manda dos veces, actualiza en vez de duplicar
     const ya = await db

@@ -52,6 +52,7 @@ export function nominadoPublico(n: FilaNominado) {
     votosEncuesta: n.votosEncuesta,
     origen: n.origen,
     ganadorJurado: Boolean(n.ganadorJurado),
+    discordUserId: n.discordUserId,
   };
 }
 export type Nominado = ReturnType<typeof nominadoPublico>;
@@ -147,6 +148,7 @@ export async function resultados() {
             votosEncuesta: null,
             origen: "automatica",
             ganadorJurado: false,
+            discordUserId: null,
             votos: f.valor,
             porcentaje: max ? Math.round((f.valor / max) * 100) : 0,
             detalle: f.detalle,
