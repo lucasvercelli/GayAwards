@@ -1,6 +1,7 @@
 import { createClient, type Client } from "@libsql/client";
 import { drizzle, type LibSQLDatabase } from "drizzle-orm/libsql";
 import * as schema from "./schema";
+import { normalClave, parsearApodos } from "./nombres";
 
 // En tu PC usa un archivo local (premios.db). En producción, Turso.
 const url = process.env.TURSO_DATABASE_URL || "file:premios.db";
@@ -183,6 +184,40 @@ async function preparar() {
     }
     await client.execute("INSERT OR REPLACE INTO config (clave, valor) VALUES ('categorias_automaticas_v1', '1')");
   }
+
+  await cargarNombresIniciales();
+}
+
+// Nombres reales que pasó Lucas el 22/10/2026. Se cargan una sola vez; después se editan en Admin → Nombres.
+const NOMBRES_INICIALES = `onore=Tomi
+cataputxkiller=Ilan
+enrique neira=Zamora
+fawkes=Focandu
+growtik=Laucha
+juanceto01=Asterius
+lks=Lucas
+maxiposco=Maxi
+nicoco=Nico
+siicked=Juan berga
+zemix=Ignacio`;
+
+async function cargarNombresIniciales() {
+  const ya = await client.execute("SELECT valor FROM config WHERE clave = 'apodos_v1'");
+  if (ya.rows.length) return;
+  const hay = await client.execute("SELECT COUNT(*) AS n FROM apodos");
+  if (Number(hay.rows[0].n) === 0) {
+    const { pares } = parsearApodos(NOMBRES_INICIALES);
+    const mapa = new Map(pares.map((p) => [p.clave, p.nombre]));
+    for (const [clave, nombre] of mapa) {
+      await client.execute({ sql: "INSERT OR IGNORE INTO apodos (clave, nombre) VALUES (?, ?)", args: [clave, nombre] });
+    }
+    const mensuales = await client.execute({ sql: "SELECT id, nombre FROM nominados WHERE categoria_id = ?", args: [CATEGORIA_MENSUAL] });
+    for (const r of mensuales.rows) {
+      const nuevo = mapa.get(normalClave(String(r.nombre)));
+      if (nuevo) await client.execute({ sql: "UPDATE nominados SET nombre = ? WHERE id = ?", args: [nuevo, r.id] });
+    }
+  }
+  await client.execute("INSERT OR REPLACE INTO config (clave, valor) VALUES ('apodos_v1', '1')");
 }
 
 /** Llamar antes de usar la base. Crea las tablas la primera vez. */
