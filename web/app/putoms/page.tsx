@@ -72,7 +72,7 @@ function Calendario() {
         </div>
       </header>
 
-      <ol className="mt-12 grid sm:grid-cols-2 lg:grid-cols-3 gap-5 items-start">
+      <ol className="mt-12 grid sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:auto-rows-fr">
         {MESES.map((nombreMes, i) => {
           const clave = `${d.anio}-${String(i + 1).padStart(2, "0")}`;
           const ganadores = d.ganadores.filter((g) => g.mes === clave);
@@ -81,49 +81,57 @@ function Calendario() {
           const siguiente = MESES[(i + 1) % 12].toLowerCase();
           const color = COLORES_ORGULLO[i % 6];
           const claro = FRANJA_CLARA[i % 6];
+          const numero = String(i + 1).padStart(2, "0");
 
           if (ganadores.length) {
+            const varias = ganadores.length > 1;
             return (
               <li
                 key={clave}
-                className="aparecer relative rounded-[26px] bg-terciopelo overflow-hidden flex flex-col"
-                style={{ animationDelay: `${i * 0.05}s` }}
+                className="aparecer group relative rounded-[26px] bg-terciopelo overflow-hidden flex flex-col transition-transform duration-300 hover:-translate-y-1"
+                style={{ animationDelay: `${i * 0.05}s`, boxShadow: `inset 0 0 0 1px ${claro}22` }}
               >
-                <span className="h-2" style={{ background: color }} aria-hidden />
-                <div className="p-6 pt-5 flex flex-col gap-5 flex-1">
-                  <h2 className="disco text-3xl" style={{ color: claro }}>
-                    {nombreMes}
-                  </h2>
-                  {ganadores.map((g) => (
-                    <figure key={g.id} className="flex flex-col gap-3">
-                      <blockquote className="relative pl-9 text-2xl leading-snug font-medium">
-                        <span
-                          className="disco absolute left-0 -top-1 text-5xl leading-none opacity-40 select-none"
-                          style={{ color: claro }}
-                          aria-hidden
-                        >
-                          “
-                        </span>
-                        {g.descripcion}
-                      </blockquote>
-                      <figcaption className="flex items-center gap-3 pl-9">
-                        <span className="font-extrabold text-lg" style={{ color: claro }}>
-                          {g.nombre}
-                        </span>
-                        {g.discordUrl && (
-                          <a
-                            href={g.discordUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="ml-auto text-sm text-lila underline decoration-dotted hover:text-crema"
-                          >
-                            ver en Discord
-                          </a>
-                        )}
-                      </figcaption>
-                    </figure>
-                  ))}
-                  {ganadores.length > 1 && <p className="text-sm text-lila">Empate: pasaron las {ganadores.length}.</p>}
+                {/* Brillo del color del mes */}
+                <span
+                  className="pointer-events-none absolute -top-24 -right-16 w-64 h-64 rounded-full blur-3xl opacity-25 transition-opacity duration-300 group-hover:opacity-45"
+                  style={{ background: color }}
+                  aria-hidden
+                />
+                <span className="h-1.5 shrink-0" style={{ background: color }} aria-hidden />
+                <div className="relative p-6 pt-5 flex flex-col flex-1">
+                  <header className="flex items-start justify-between gap-4">
+                    <h2 className="disco text-3xl" style={{ color: claro }}>
+                      {nombreMes}
+                    </h2>
+                    <span className="disco text-5xl leading-none tabular-nums select-none" style={{ color: `${claro}26` }} aria-hidden>
+                      {numero}
+                    </span>
+                  </header>
+
+                  <div className={`flex-1 flex flex-col justify-center py-5 ${varias ? "gap-5" : ""}`}>
+                    {ganadores.map((g) => (
+                      <figure key={g.id} className="flex flex-col gap-3">
+                        <blockquote className={`font-semibold leading-snug text-balance ${tamano(g.descripcion, varias)}`}>
+                          <span className="disco mr-0.5 select-none" style={{ color: claro }} aria-hidden>
+                            “
+                          </span>
+                          {g.descripcion}
+                          <span className="disco select-none" style={{ color: claro }} aria-hidden>
+                            ”
+                          </span>
+                        </blockquote>
+                        {varias && <Firma g={g} claro={claro} />}
+                      </figure>
+                    ))}
+                  </div>
+
+                  {varias ? (
+                    <p className="text-sm text-lila border-t border-white/10 pt-4">Empate: pasaron las {ganadores.length}.</p>
+                  ) : (
+                    <div className="border-t border-white/10 pt-4">
+                      <Firma g={ganadores[0]} claro={claro} />
+                    </div>
+                  )}
                 </div>
               </li>
             );
@@ -133,12 +141,17 @@ function Calendario() {
             return (
               <li
                 key={clave}
-                className="aparecer rounded-[26px] border-2 border-dashed border-chicle/60 p-6 flex flex-col justify-between gap-6 sm:min-h-48"
+                className="aparecer relative rounded-[26px] border-2 border-dashed border-chicle/60 p-6 flex flex-col justify-between gap-6 min-h-48"
                 style={{ animationDelay: `${i * 0.05}s` }}
               >
-                <h2 className="disco text-3xl text-crema">{nombreMes}</h2>
+                <header className="flex items-start justify-between gap-4">
+                  <h2 className="disco text-3xl text-crema">{nombreMes}</h2>
+                  <span className="disco text-5xl leading-none text-crema/15 select-none" aria-hidden>
+                    {numero}
+                  </span>
+                </header>
                 <p className="text-lg text-crema/85 flex items-center gap-3">
-                  <span className="w-2.5 h-2.5 rounded-full bg-chicle animate-pulse" aria-hidden />
+                  <span className="w-2.5 h-2.5 rounded-full bg-chicle animate-pulse shrink-0" aria-hidden />
                   Se está anotando. Se vota el 1 de {siguiente}.
                 </p>
               </li>
@@ -148,15 +161,50 @@ function Calendario() {
           return (
             <li
               key={clave}
-              className="aparecer rounded-[22px] border-2 border-dashed border-lila/15 px-6 py-4 sm:p-6 flex sm:flex-col items-baseline sm:items-start justify-between gap-3 sm:min-h-48"
+              className="aparecer rounded-[26px] border-2 border-dashed border-lila/15 px-6 py-4 sm:p-6 flex sm:flex-col items-baseline sm:items-stretch justify-between gap-3 sm:min-h-48"
               style={{ animationDelay: `${i * 0.05}s` }}
             >
-              <h2 className="disco text-2xl sm:text-3xl text-lila/40">{nombreMes}</h2>
+              <header className="flex items-start justify-between gap-4">
+                <h2 className="disco text-2xl sm:text-3xl text-lila/40">{nombreMes}</h2>
+                <span className="hidden sm:block disco text-5xl leading-none text-lila/10 select-none" aria-hidden>
+                  {numero}
+                </span>
+              </header>
               <p className="text-sm sm:text-base text-lila/60">{esFuturo ? "Todavía no pasó." : "Sin ganadora."}</p>
             </li>
           );
         })}
       </ol>
     </section>
+  );
+}
+
+// La letra se achica con el largo de la frase, así las tarjetas quedan parejas
+function tamano(texto: string, varias: boolean) {
+  const n = texto.length + (varias ? 30 : 0);
+  if (n <= 28) return "text-[1.75rem]";
+  if (n <= 60) return "text-2xl";
+  if (n <= 110) return "text-xl";
+  return "text-lg";
+}
+
+function Firma({ g, claro }: { g: Ganador; claro: string }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="inline-flex items-center gap-2 font-extrabold text-lg" style={{ color: claro }}>
+        <span aria-hidden>👑</span>
+        {g.nombre}
+      </span>
+      {g.discordUrl && (
+        <a
+          href={g.discordUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="ml-auto text-sm text-lila hover:text-crema inline-flex items-center gap-1.5 rounded-full border border-lila/25 hover:border-crema/60 px-3 py-1 transition-colors"
+        >
+          Ver en Discord <span aria-hidden>↗</span>
+        </a>
+      )}
+    </div>
   );
 }
