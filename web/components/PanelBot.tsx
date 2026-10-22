@@ -1,0 +1,555 @@
+"use client";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { pedir } from "@/lib/cliente";
+
+// Todo lo del bot de Discord desde Admin: estado, ajustes, acciones e historial.
+// El bot pasa cada 30 segundos a buscar lo que se le pidió, así que las acciones tardan un ratito.
+
+type Accion = (fn: () => Promise<unknown>, ok?: string) => Promise<void>;
+type ConfigPagina = { avisoDiario: boolean; canalAvisos: string | null };
+
+type Orden = {
+  id: number;
+  tipo: string;
+  args: Record<string, unknown>;
+  estado: "pendiente" | "en_curso" | "ok" | "error";
+  resultado: string | null;
+  datos: unknown;
+  pedidoPorNombre: string | null;
+  creadoEn: number;
+  actualizadoEn: number;
+};
+
+type Candidata = { id: string; texto: string; acusado: string | null; reacciones: number; url: string; fecha: string | null };
+
+type DatosBot = {
+  conectado: boolean;
+  visto: number | null;
+  config: { encuestaAuto: boolean; horaEncuesta: number | null; duracionEncuesta: number | null; horaAviso: number | null };
+  estado: {
+    version?: string;
+    prendidoDesde?: string;
+    servidor?: string | null;
+    canalFrases?: { id: string; nombre: string } | null;
+    canalAvisos?: { id: string; nombre: string } | null;
+    canales?: { id: string; nombre: string }[];
+    permisos?: { donde: string; que: string; ok: boolean }[];
+    proximaEncuesta?: string | null;
+    ultimasEstadisticas?: string | null;
+    horas?: { encuesta: number; aviso: number; estadisticas: number; duracion: number };
+  } | null;
+  ordenes: Orden[];
+};
+
+const campo = "w-full bg-noche border border-lila/30 rounded-lg px-3 py-2 placeholder:text-lila/60";
+const tarjeta = "rounded-2xl bg-terciopelo p-5 flex flex-col gap-3";
+
+const NOMBRES: Record<string, string> = {
+  estadisticas: "Recalcular estadísticas",
+  aviso: "Publicar el aviso del día",
+  probar_avisos: "Probar avisos por privado",
+  cerrar_encuestas: "Anunciar encuestas terminadas",
+  encuesta_auto: "Encuesta automática",
+  candidatas: "Traer frases para elegir",
+  encuesta_manual: "Encuesta con frases elegidas",
+  importar: "Encuestas viejas",
+  mensaje: "Mandar mensaje",
+  imagenes: "Capturas por privado",
+};
+
+function hace(ms: number) {
+  const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  if (s < 60) return `hace ${s} s`;
+  const m = Math.round(s / 60);
+  if (m < 60) return `hace ${m} min`;
+  const h = Math.round(m / 60);
+  if (h < 48) return `hace ${h} h`;
+  return `hace ${Math.round(h / 24)} días`;
+}
+
+const fecha = (iso?: string | null) =>
+  iso ? new Date(iso).toLocaleString("es-AR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
+
+function mesPasado() {
+  const d = new Date();
+  d.setDate(1);
+  d.setMonth(d.getMonth() - 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function Interruptor({ titulo, texto, encendido, onCambiar }: { titulo: string; texto: string; encendido: boolean; onCambiar: (v: boolean) => void }) {
+  return (
+    <button
+      role="switch"
+      aria-checked={encendido}
+      onClick={() => onCambiar(!encendido)}
+      className={`text-left rounded-2xl p-4 border-2 transition-colors flex items-center gap-4 ${
+        encendido ? "border-verde bg-verde/15" : "border-lila/20 bg-noche/40"
+      }`}
+    >
+      <span className={`w-12 h-7 rounded-full p-1 transition-colors shrink-0 ${encendido ? "bg-[var(--franja-3)]" : "bg-lila/30"}`}>
+        <span className={`block w-5 h-5 rounded-full bg-crema transition-transform ${encendido ? "translate-x-5" : ""}`} />
+      </span>
+      <span>
+        <span className="block font-extrabold">{titulo}</span>
+        <span className="block text-sm text-crema/75">{texto}</span>
+      </span>
+    </button>
+  );
+}
+
+export function PanelBot({ config, accion }: { config: ConfigPagina; accion: Accion }) {
+  const [d, setD] = useState<DatosBot | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const cargar = useCallback(async () => {
+    try {
+      setD(await pedir<DatosBot>("/api/admin/bot"));
+      setError(null);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, []);
+
+  // Mientras hay algo en marcha se actualiza seguido; si no, cada tanto
+  const ocupado = d?.ordenes.some((o) => o.estado === "pendiente" || o.estado === "en_curso");
+  useEffect(() => {
+    const primera = setTimeout(cargar, 0);
+    const t = setInterval(cargar, ocupado ? 4000 : 20000);
+    return () => {
+      clearTimeout(primera);
+      clearInterval(t);
+    };
+  }, [cargar, ocupado]);
+
+  const ordenar = useCallback(
+    async (tipo: string, args: Record<string, unknown> = {}) => {
+      const r = await pedir<{ id: number }>("/api/admin/bot", { method: "POST", body: JSON.stringify({ tipo, args }) });
+      await cargar();
+      return r.id;
+    },
+    [cargar]
+  );
+
+  if (error && !d) return <p className="text-rojo">No se pudo cargar el estado del bot: {error}</p>;
+  if (!d) return null;
+
+  return (
+    <section id="bot" className="space-y-6">
+      <div className="flex flex-wrap items-center gap-4">
+        <h2 className="text-2xl font-extrabold">Bot de Discord</h2>
+        <Estado d={d} />
+      </div>
+      {!d.conectado && (
+        <p className="rounded-xl border border-oro/40 bg-oro/10 px-4 py-3 text-sm text-oro">
+          {d.visto
+            ? `El bot no responde desde ${hace(d.visto)}. Lo que pidas queda en la fila y lo hace cuando vuelva.`
+            : "El bot todavía no se conectó con el panel (puede ser que se esté actualizando). Lo que pidas queda en la fila."}
+        </p>
+      )}
+
+      <Info d={d} />
+      <Ajustes d={d} config={config} accion={accion} recargar={cargar} />
+      <Acciones d={d} ordenar={ordenar} />
+      <Historial ordenes={d.ordenes} />
+    </section>
+  );
+}
+
+function Estado({ d }: { d: DatosBot }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold ${
+        d.conectado ? "bg-verde/20 text-[var(--franja-3)]" : "bg-rojo/20 text-rojo"
+      }`}
+    >
+      <span className={`w-2.5 h-2.5 rounded-full ${d.conectado ? "bg-[var(--franja-3)] animate-pulse" : "bg-rojo"}`} aria-hidden />
+      {d.conectado ? `Conectado (${hace(d.visto!)})` : "Desconectado"}
+    </span>
+  );
+}
+
+function Info({ d }: { d: DatosBot }) {
+  const e = d.estado;
+  if (!e) return null;
+  const malos = (e.permisos ?? []).filter((p) => !p.ok);
+  const filas: [string, string][] = [
+    ["Servidor", e.servidor ?? "—"],
+    ["Canal de frases", e.canalFrases ? `#${e.canalFrases.nombre}` : "No lo encuentra"],
+    ["Próxima encuesta automática", d.config.encuestaAuto ? fecha(e.proximaEncuesta) : "Apagada"],
+    ["Últimas estadísticas", e.ultimasEstadisticas ? fecha(e.ultimasEstadisticas) : `Todos los días a las ${e.horas?.estadisticas ?? 5}:00`],
+    ["Prendido desde", fecha(e.prendidoDesde)],
+    ["Versión", e.version ?? "—"],
+  ];
+  return (
+    <div className="grid lg:grid-cols-[1fr_20rem] gap-4">
+      <dl className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3 rounded-2xl bg-terciopelo p-5">
+        {filas.map(([k, v]) => (
+          <div key={k}>
+            <dt className="text-xs text-lila">{k}</dt>
+            <dd className="font-semibold">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className={`rounded-2xl p-5 ${malos.length ? "bg-rojo/15 border border-rojo/40" : "bg-terciopelo"}`}>
+        <p className="font-bold">{malos.length ? "Le faltan permisos" : "Permisos en orden"}</p>
+        {malos.length ? (
+          <ul className="mt-2 space-y-1 text-sm">
+            {malos.map((p) => (
+              <li key={p.donde + p.que}>
+                ✗ {p.que} <span className="text-lila">en {p.donde}</span>
+              </li>
+            ))}
+            <li className="text-xs text-lila pt-1">Se arregla en Discord: Ajustes del servidor → Roles → el rol del bot.</li>
+          </ul>
+        ) : (
+          <p className="mt-1 text-sm text-crema/75">Puede leer el canal, mandar mensajes, crear encuestas y mencionar @everyone.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Ajustes({ d, config, accion, recargar }: { d: DatosBot; config: ConfigPagina; accion: Accion; recargar: () => Promise<void> }) {
+  const horas = d.estado?.horas;
+  const inicial = {
+    horaEncuesta: d.config.horaEncuesta === null ? "" : String(d.config.horaEncuesta),
+    duracionEncuesta: d.config.duracionEncuesta === null ? "" : String(d.config.duracionEncuesta),
+    horaAviso: d.config.horaAviso === null ? "" : String(d.config.horaAviso),
+    canal: config.canalAvisos ?? "",
+  };
+  const [f, setF] = useState(inicial);
+  const cambio = JSON.stringify(f) !== JSON.stringify(inicial);
+  const canales = (d.estado?.canales ?? []).filter((c) => c.id !== d.estado?.canalFrases?.id);
+  const canalElegido = canales.find((c) => c.id === f.canal || c.nombre === f.canal.replace(/^#/, ""));
+
+  const patchBot = (c: object, ok: string) =>
+    accion(async () => {
+      await pedir("/api/admin/bot", { method: "PATCH", body: JSON.stringify(c) });
+      await recargar();
+    }, ok);
+
+  const horasOpciones = Array.from({ length: 24 }, (_, h) => h);
+
+  return (
+    <div className="rounded-2xl bg-terciopelo p-5 sm:p-6 space-y-5">
+      <h3 className="font-extrabold text-lg">Ajustes</h3>
+      <div className="grid sm:grid-cols-2 gap-4">
+        <Interruptor
+          titulo="Encuesta automática del día 1"
+          texto={d.config.encuestaAuto ? "Publica sola la encuesta del mes anterior" : "Apagada: solo la publican ustedes"}
+          encendido={d.config.encuestaAuto}
+          onCambiar={(v) => patchBot({ encuestaAuto: v }, v ? "Encuesta automática prendida" : "Encuesta automática apagada")}
+        />
+        <Interruptor
+          titulo="Aviso diario"
+          texto={
+            config.avisoDiario
+              ? `Avisa con @everyone a las ${horas?.aviso ?? 20}:00 en ${canalElegido ? `#${canalElegido.nombre}` : "el canal elegido"}`
+              : "Apagado: el bot no avisa nada"
+          }
+          encendido={config.avisoDiario}
+          onCambiar={(v) =>
+            accion(() => pedir("/api/admin", { method: "PATCH", body: JSON.stringify({ avisoDiario: v }) }), v ? "Aviso diario prendido" : "Aviso diario apagado")
+          }
+        />
+      </div>
+      <form
+        className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const n = (v: string) => (v === "" ? null : Number(v));
+          accion(async () => {
+            await pedir("/api/admin/bot", {
+              method: "PATCH",
+              body: JSON.stringify({ horaEncuesta: n(f.horaEncuesta), duracionEncuesta: n(f.duracionEncuesta), horaAviso: n(f.horaAviso) }),
+            });
+            await pedir("/api/admin", { method: "PATCH", body: JSON.stringify({ canalAvisos: f.canal }) });
+            await recargar();
+          }, "Ajustes del bot guardados");
+        }}
+      >
+        <label className="text-sm text-lila grid gap-1">
+          Hora de la encuesta del día 1
+          <select className={campo} value={f.horaEncuesta} onChange={(e) => setF({ ...f, horaEncuesta: e.target.value })}>
+            <option value="">Por defecto ({horas?.encuesta ?? 12}:00)</option>
+            {horasOpciones.map((h) => (
+              <option key={h} value={h}>
+                {h}:00
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm text-lila grid gap-1">
+          Cuánto dura la encuesta (horas)
+          <input
+            type="number"
+            min={1}
+            max={168}
+            className={campo}
+            value={f.duracionEncuesta}
+            placeholder={`Por defecto (${horas?.duracion ?? 24})`}
+            onChange={(e) => setF({ ...f, duracionEncuesta: e.target.value })}
+          />
+        </label>
+        <label className="text-sm text-lila grid gap-1">
+          Hora del aviso diario
+          <select className={campo} value={f.horaAviso} onChange={(e) => setF({ ...f, horaAviso: e.target.value })}>
+            <option value="">Por defecto ({horas?.aviso ?? 20}:00)</option>
+            {horasOpciones.map((h) => (
+              <option key={h} value={h}>
+                {h}:00
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm text-lila grid gap-1">
+          Canal del aviso diario
+          {canales.length ? (
+            <select className={campo} value={canalElegido?.id ?? ""} onChange={(e) => setF({ ...f, canal: e.target.value })}>
+              <option value="">Elegí un canal…</option>
+              {canales.map((c) => (
+                <option key={c.id} value={c.id}>
+                  #{c.nombre}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input className={campo} value={f.canal} onChange={(e) => setF({ ...f, canal: e.target.value })} placeholder="nombre del canal o link" />
+          )}
+        </label>
+        <div className="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center gap-3">
+          <button className="btn btn-fantasma py-2" disabled={!cambio}>
+            Guardar ajustes
+          </button>
+          <span className="text-xs text-lila">El bot toma los cambios en menos de un minuto. El aviso nunca sale en el canal de frases.</span>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function Acciones({ d, ordenar }: { d: DatosBot; ordenar: (tipo: string, args?: Record<string, unknown>) => Promise<number> }) {
+  const anioActual = new Date().getFullYear();
+  const [anioStats, setAnioStats] = useState(String(anioActual));
+  const [mes, setMes] = useState(mesPasado());
+  const [horasEnc, setHorasEnc] = useState("");
+  const [forzar, setForzar] = useState(false);
+  const [idCandidatas, setIdCandidatas] = useState<number | null>(null);
+  const [elegidas, setElegidas] = useState<string[]>([]);
+  const [anioImp, setAnioImp] = useState(String(anioActual));
+  const [pregunta, setPregunta] = useState("");
+  const [idVista, setIdVista] = useState<number | null>(null);
+  const [canalMsg, setCanalMsg] = useState("");
+  const [texto, setTexto] = useState("");
+  const [todos, setTodos] = useState(false);
+  const [anioImg, setAnioImg] = useState(String(anioActual));
+  const [enviando, setEnviando] = useState<string | null>(null);
+
+  const porId = useMemo(() => new Map(d.ordenes.map((o) => [o.id, o])), [d.ordenes]);
+  const candidatas = idCandidatas ? porId.get(idCandidatas) : undefined;
+  const vista = idVista ? porId.get(idVista) : undefined;
+  const canales = d.estado?.canales ?? [];
+
+  const pedirA = async (clave: string, tipo: string, args: Record<string, unknown> = {}) => {
+    setEnviando(clave);
+    try {
+      return await ordenar(tipo, args);
+    } catch (e) {
+      alert((e as Error).message);
+      return null;
+    } finally {
+      setEnviando(null);
+    }
+  };
+  const boton = (clave: string, texto: string, onClick: () => void, extra = "btn-fantasma", disabled = false) => (
+    <button type="button" className={`btn ${extra} py-2`} onClick={onClick} disabled={disabled || enviando === clave}>
+      {enviando === clave ? "Pidiendo…" : texto}
+    </button>
+  );
+  const enMarcha = (o?: Orden) => o && (o.estado === "pendiente" || o.estado === "en_curso");
+
+  return (
+    <div className="space-y-4">
+      <h3 className="font-extrabold text-lg">Pedirle algo al bot</h3>
+      <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <div className={tarjeta}>
+          <p className="font-bold">Estadísticas</p>
+          <p className="text-sm text-crema/75">Recalcula todo (rankings, premios automáticos, Tu año, diálogos y dudosas) y lo sube a la página.</p>
+          <div className="flex gap-2 mt-auto">
+            <input className={`${campo} w-28`} type="number" value={anioStats} onChange={(e) => setAnioStats(e.target.value)} aria-label="Año" />
+            {boton("stats", "Recalcular", () => pedirA("stats", "estadisticas", { anio: Number(anioStats) }), "btn-chicle")}
+          </div>
+        </div>
+
+        <div className={tarjeta}>
+          <p className="font-bold">Avisos</p>
+          <p className="text-sm text-crema/75">El aviso del día (votación o cuenta regresiva) con @everyone, o una prueba que te llega solo a vos por privado.</p>
+          <div className="flex flex-wrap gap-2 mt-auto">
+            {boton("aviso", "Publicar ahora", () => {
+              if (confirm("¿Publicar ya el aviso con @everyone?")) void pedirA("aviso", "aviso");
+            })}
+            {boton("probar", "Probar por privado", () => pedirA("probar", "probar_avisos"), "btn-chicle")}
+          </div>
+        </div>
+
+        <div className={tarjeta}>
+          <p className="font-bold">Encuestas terminadas</p>
+          <p className="text-sm text-crema/75">Anuncia ya a los ganadores de las encuestas que cerraron y los carga en Puto de Oro (también lo hace solo cada 20 minutos).</p>
+          <div className="mt-auto">{boton("cerrar", "Anunciar ganadores", () => pedirA("cerrar", "cerrar_encuestas"))}</div>
+        </div>
+
+        <div className={`${tarjeta} md:col-span-2 xl:col-span-3`}>
+          <p className="font-bold">Encuesta del mes</p>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="text-sm text-lila grid gap-1">
+              Mes de las frases
+              <input type="month" className={campo} value={mes} onChange={(e) => setMes(e.target.value)} />
+            </label>
+            <label className="text-sm text-lila grid gap-1">
+              Duración (horas)
+              <input type="number" min={1} max={168} className={`${campo} w-32`} placeholder={`${d.estado?.horas?.duracion ?? 24}`} value={horasEnc} onChange={(e) => setHorasEnc(e.target.value)} />
+            </label>
+            <label className="flex items-center gap-2 text-sm pb-2">
+              <input type="checkbox" checked={forzar} onChange={(e) => setForzar(e.target.checked)} /> Publicar aunque ya haya una de ese mes
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {boton("auto", "Publicar con las 10 más reaccionadas", () => {
+              if (confirm(`¿Publicar ya la encuesta de ${mes} con @everyone?`))
+                void pedirA("auto", "encuesta_auto", { mes, horas: horasEnc ? Number(horasEnc) : null, forzar });
+            }, "btn-chicle")}
+            {boton("cand", "Elegir las frases a mano", async () => {
+              setElegidas([]);
+              const id = await pedirA("cand", "candidatas", { mes });
+              if (id) setIdCandidatas(id);
+            })}
+          </div>
+          {candidatas && enMarcha(candidatas) && <p className="text-sm text-lila">Buscando las frases de ese mes en el canal…</p>}
+          {candidatas?.estado === "error" && <p className="text-sm text-rojo">{candidatas.resultado}</p>}
+          {candidatas?.estado === "ok" && Array.isArray(candidatas.datos) && (
+            <div className="space-y-3">
+              <p className="text-sm text-lila">
+                {candidatas.resultado} Van {elegidas.length} de 10.
+              </p>
+              <ul className="grid md:grid-cols-2 gap-2 max-h-[28rem] overflow-y-auto pr-1">
+                {(candidatas.datos as Candidata[]).map((c) => {
+                  const marcada = elegidas.includes(c.id);
+                  return (
+                    <li key={c.id}>
+                      <label className={`flex gap-3 rounded-xl px-3 py-2 cursor-pointer border ${marcada ? "border-chicle bg-chicle/10" : "border-lila/15 hover:border-lila/40"}`}>
+                        <input
+                          type="checkbox"
+                          checked={marcada}
+                          disabled={!marcada && elegidas.length >= 10}
+                          onChange={() => setElegidas(marcada ? elegidas.filter((x) => x !== c.id) : [...elegidas, c.id])}
+                        />
+                        <span className="min-w-0 text-sm">
+                          <span className="font-bold">{c.acusado ?? "?"}:</span> {c.texto}
+                          <span className="block text-xs text-lila">
+                            {c.reacciones} reacciones{c.fecha ? ` · ${c.fecha.split("-").reverse().join("/")}` : ""}
+                          </span>
+                        </span>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+              {boton("manual", `Publicar con ${elegidas.length} frases`, () => {
+                if (confirm(`¿Publicar ya la encuesta de ${mes} con ${elegidas.length} frases y @everyone?`))
+                  void pedirA("manual", "encuesta_manual", { mes, ids: elegidas, horas: horasEnc ? Number(horasEnc) : null, forzar }).then(
+                    (id) => id && setIdCandidatas(null)
+                  );
+              }, "btn-chicle", elegidas.length < 2)}
+            </div>
+          )}
+        </div>
+
+        <div className={`${tarjeta} md:col-span-2 xl:col-span-1`}>
+          <p className="font-bold">Encuestas viejas</p>
+          <p className="text-sm text-crema/75">Carga en Puto de Oro a los ganadores de las encuestas que hicieron a mano. Primero mirá la vista previa.</p>
+          <div className="flex gap-2">
+            <input className={`${campo} w-28`} type="number" value={anioImp} onChange={(e) => setAnioImp(e.target.value)} aria-label="Año" />
+            <input className={campo} value={pregunta} onChange={(e) => setPregunta(e.target.value)} placeholder="Filtrar por pregunta (opcional)" />
+          </div>
+          <div className="flex flex-wrap gap-2 mt-auto">
+            {boton("vista", "Vista previa", async () => {
+              const id = await pedirA("vista", "importar", { anio: Number(anioImp), pregunta, confirmar: false });
+              if (id) setIdVista(id);
+            })}
+            {boton("cargar", "Cargar", () => {
+              if (confirm("¿Cargar en la página lo de la vista previa? (No duplica; pisa los cambios a mano en esos meses.)"))
+                void pedirA("cargar", "importar", { anio: Number(anioImp), pregunta, confirmar: true });
+            }, "btn-chicle", vista?.estado !== "ok")}
+          </div>
+          {vista && enMarcha(vista) && <p className="text-sm text-lila">Leyendo las encuestas…</p>}
+        </div>
+
+        <div className={`${tarjeta} md:col-span-2 xl:col-span-1`}>
+          <p className="font-bold">Mandar un mensaje como el bot</p>
+          <select className={campo} value={canalMsg} onChange={(e) => setCanalMsg(e.target.value)} aria-label="Canal">
+            <option value="">Elegí el canal…</option>
+            {canales.map((c) => (
+              <option key={c.id} value={c.id}>
+                #{c.nombre}
+              </option>
+            ))}
+          </select>
+          <textarea className={`${campo} min-h-24`} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Lo que va a decir el bot" maxLength={1900} />
+          <div className="flex items-center gap-3 mt-auto">
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={todos} onChange={(e) => setTodos(e.target.checked)} /> Con @everyone
+            </label>
+            {boton("msg", "Mandar", () => {
+              const c = canales.find((x) => x.id === canalMsg);
+              if (confirm(`¿Mandar el mensaje a #${c?.nombre}${todos ? " con @everyone" : ""}?`))
+                void pedirA("msg", "mensaje", { canal: canalMsg, texto, everyone: todos }).then((id) => id && setTexto(""));
+            }, "btn-chicle ml-auto", !canalMsg || !texto.trim())}
+          </div>
+        </div>
+
+        <div className={`${tarjeta} md:col-span-2 xl:col-span-1`}>
+          <p className="font-bold">Capturas del año</p>
+          <p className="text-sm text-crema/75">Un archivo con todas las capturas del canal (sin las fotos IA del ganador). Te llega por privado en Discord.</p>
+          <div className="flex gap-2 mt-auto">
+            <input className={`${campo} w-28`} type="number" value={anioImg} onChange={(e) => setAnioImg(e.target.value)} aria-label="Año" />
+            {boton("img", "Mandármelas", () => pedirA("img", "imagenes", { anio: Number(anioImg) }))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Historial({ ordenes }: { ordenes: Orden[] }) {
+  if (!ordenes.length) return null;
+  const icono = (o: Orden) => (o.estado === "ok" ? "✅" : o.estado === "error" ? "❌" : o.estado === "en_curso" ? "⚙️" : "⏳");
+  const estadoTexto = (o: Orden) =>
+    o.estado === "pendiente" ? "Esperando al bot (pasa cada 30 s)" : o.estado === "en_curso" ? "El bot lo está haciendo…" : null;
+  return (
+    <div>
+      <h3 className="font-extrabold text-lg">Últimos pedidos</h3>
+      <ul className="mt-3 divide-y divide-lila/10 rounded-2xl bg-terciopelo">
+        {ordenes.map((o) => (
+          <li key={o.id} className="px-4 py-3">
+            <details>
+              <summary className="cursor-pointer list-none flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span aria-hidden className={o.estado === "en_curso" ? "inline-block animate-spin" : ""}>
+                  {icono(o)}
+                </span>
+                <span className="font-semibold">{NOMBRES[o.tipo] ?? o.tipo}</span>
+                <span className="text-sm text-lila">
+                  {o.pedidoPorNombre ?? "?"} · {hace(o.creadoEn)}
+                </span>
+                <span className="text-sm text-crema/75 truncate basis-full sm:basis-auto sm:ml-auto max-w-full sm:max-w-md">
+                  {estadoTexto(o) ?? (o.resultado ?? "").split("\n")[0]}
+                </span>
+              </summary>
+              {o.resultado && <pre className="mt-3 whitespace-pre-wrap text-sm text-crema/85 font-sans">{o.resultado}</pre>}
+            </details>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

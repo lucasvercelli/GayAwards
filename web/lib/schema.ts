@@ -93,6 +93,20 @@ export const apodos = sqliteTable("apodos", {
   nombre: text("nombre").notNull(),
 });
 
+// Órdenes para el bot desde el panel de admin: el bot las busca cada 30 segundos, las hace y responde
+export const ordenes = sqliteTable("ordenes", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  tipo: text("tipo").notNull(),
+  args: text("args").notNull().default("{}"), // JSON
+  estado: text("estado").notNull().default("pendiente"), // pendiente | en_curso | ok | error
+  resultado: text("resultado"), // texto para mostrar
+  datos: text("datos"), // JSON (por ejemplo, las frases candidatas)
+  pedidoPor: text("pedido_por"), // ID de Discord del admin
+  pedidoPorNombre: text("pedido_por_nombre"),
+  creadoEn: integer("creado_en").notNull(),
+  actualizadoEn: integer("actualizado_en").notNull(),
+});
+
 // Configuración clave/valor (votación abierta, resultados públicos, etc.)
 export const config = sqliteTable("config", {
   clave: text("clave").primaryKey(),

@@ -129,6 +129,18 @@ const COLUMNAS_NUEVAS = [
     actualizado_en INTEGER NOT NULL
   )`,
   "CREATE TABLE IF NOT EXISTS apodos (clave TEXT PRIMARY KEY, nombre TEXT NOT NULL)",
+  `CREATE TABLE IF NOT EXISTS ordenes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tipo TEXT NOT NULL,
+    args TEXT NOT NULL DEFAULT '{}',
+    estado TEXT NOT NULL DEFAULT 'pendiente',
+    resultado TEXT,
+    datos TEXT,
+    pedido_por TEXT,
+    pedido_por_nombre TEXT,
+    creado_en INTEGER NOT NULL,
+    actualizado_en INTEGER NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS ajustes_auto (
     categoria_id TEXT NOT NULL,
     clave_fila TEXT NOT NULL,
