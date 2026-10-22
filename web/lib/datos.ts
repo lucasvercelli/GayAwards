@@ -1,0 +1,168 @@
+import { and, asc, eq, sql } from "drizzle-orm";
+import { db, dbLista } from "./db";
+import { categorias, config, estadisticas, nominados, votos } from "./schema";
+
+export type Config = { votacionAbierta: boolean; resultadosPublicos: boolean };
+
+export async function leerConfig(): Promise<Config> {
+  await dbLista();
+  const filas = await db.select().from(config);
+  const m = Object.fromEntries(filas.map((f) => [f.clave, f.valor]));
+  return {
+    votacionAbierta: m.votacion_abierta === "1",
+    resultadosPublicos: m.resultados_publicos === "1",
+  };
+}
+
+export async function guardarConfig(cambios: Partial<Config>) {
+  await dbLista();
+  const pares: [string, boolean | undefined][] = [
+    ["votacion_abierta", cambios.votacionAbierta],
+    ["resultados_publicos", cambios.resultadosPublicos],
+  ];
+  for (const [clave, v] of pares) {
+    if (v === undefined) continue;
+    await db
+      .insert(config)
+      .values({ clave, valor: v ? "1" : "0" })
+      .onConflictDoUpdate({ target: config.clave, set: { valor: v ? "1" : "0" } });
+  }
+  return leerConfig();
+}
+
+type FilaNominado = typeof nominados.$inferSelect;
+
+export function nominadoPublico(n: FilaNominado) {
+  let imagen: string | null = null;
+  if (n.tieneImagenDiscord && n.discordChannelId && n.discordMessageId) imagen = `/api/imagen/${n.id}`;
+  else if (n.imagenUrl) imagen = n.imagenUrl;
+  return {
+    id: n.id,
+    categoriaId: n.categoriaId,
+    nombre: n.nombre,
+    descripcion: n.descripcion,
+    emoji: n.emoji,
+    imagen,
+    discordUrl: n.discordUrl,
+    mes: n.mes,
+    autor: n.autor,
+    votosEncuesta: n.votosEncuesta,
+    origen: n.origen,
+  };
+}
+export type Nominado = ReturnType<typeof nominadoPublico>;
+
+export async function categoriasConNominados() {
+  await dbLista();
+  const cats = await db.select().from(categorias).orderBy(asc(categorias.orden), asc(categorias.titulo));
+  const noms = await db.select().from(nominados).orderBy(asc(nominados.mes), asc(nominados.id));
+  return cats.map((c) => ({
+    ...c,
+    nominados: noms.filter((n) => n.categoriaId === c.id).map(nominadoPublico),
+  }));
+}
+export type CategoriaConNominados = Awaited<ReturnType<typeof categoriasConNominados>>[number];
+
+export async function votosDe(votanteId: string) {
+  await dbLista();
+  const filas = await db.select().from(votos).where(eq(votos.votanteId, votanteId));
+  return Object.fromEntries(filas.map((v) => [v.categoriaId, v.nominadoId])) as Record<string, number>;
+}
+
+/** Guarda los votos de una persona. Valida que cada nominado sea de su categoría. */
+export async function guardarVotos(votante: { id: string; nombre: string }, elegidos: Record<string, number>) {
+  await dbLista();
+  const noms = await db.select({ id: nominados.id, categoriaId: nominados.categoriaId }).from(nominados);
+  const categoriaDe = new Map(noms.map((n) => [n.id, n.categoriaId]));
+  const ahora = Date.now();
+  let guardados = 0;
+  for (const [categoriaId, nominadoId] of Object.entries(elegidos)) {
+    if (categoriaDe.get(Number(nominadoId)) !== categoriaId) {
+      throw new Error(`El nominado ${nominadoId} no es de la categoría ${categoriaId}`);
+    }
+  }
+  for (const [categoriaId, nominadoId] of Object.entries(elegidos)) {
+    await db
+      .insert(votos)
+      .values({ votanteId: votante.id, votanteNombre: votante.nombre, categoriaId, nominadoId: Number(nominadoId), actualizadoEn: ahora })
+      .onConflictDoUpdate({
+        target: [votos.votanteId, votos.categoriaId],
+        set: { nominadoId: Number(nominadoId), votanteNombre: votante.nombre, actualizadoEn: ahora },
+      });
+    guardados++;
+  }
+  return guardados;
+}
+
+/** Resultados por categoría, ordenados de más a menos votado */
+export async function resultados() {
+  const cats = await categoriasConNominados();
+  const conteo = await db
+    .select({ nominadoId: votos.nominadoId, categoriaId: votos.categoriaId, n: sql<number>`count(*)` })
+    .from(votos)
+    .groupBy(votos.categoriaId, votos.nominadoId);
+  const votantes = await db.select({ n: sql<number>`count(distinct ${votos.votanteId})` }).from(votos);
+
+  return {
+    votantes: Number(votantes[0]?.n ?? 0),
+    categorias: cats.map((c) => {
+      const total = conteo.filter((x) => x.categoriaId === c.id).reduce((a, x) => a + Number(x.n), 0);
+      const filas = c.nominados
+        .map((n) => {
+          const v = Number(conteo.find((x) => x.nominadoId === n.id && x.categoriaId === c.id)?.n ?? 0);
+          return { ...n, votos: v, porcentaje: total ? Math.round((v / total) * 100) : 0 };
+        })
+        .sort((a, b) => b.votos - a.votos);
+      const max = filas[0]?.votos ?? 0;
+      return {
+        id: c.id,
+        titulo: c.titulo,
+        emoji: c.emoji,
+        descripcion: c.descripcion,
+        totalVotos: total,
+        resultados: filas.map((f) => ({ ...f, ganador: max > 0 && f.votos === max })),
+      };
+    }),
+  };
+}
+
+export async function quienVotoQue() {
+  await dbLista();
+  return db
+    .select({ votante: votos.votanteNombre, categoriaId: votos.categoriaId, actualizadoEn: votos.actualizadoEn })
+    .from(votos);
+}
+
+export async function leerEstadisticas(anio: number) {
+  await dbLista();
+  const filas = await db.select().from(estadisticas).where(eq(estadisticas.anio, anio));
+  const por = (tipo: string) =>
+    filas
+      .filter((f) => f.tipo === tipo)
+      .sort((a, b) => b.cantidad - a.cantidad)
+      .map((f) => ({ usuario: f.usuario, cantidad: f.cantidad }));
+  const act = await db.select().from(config).where(eq(config.clave, `estadisticas_${anio}`));
+  const ganadores = (
+    await db
+      .select()
+      .from(nominados)
+      .where(and(eq(nominados.origen, "mensual"), sql`substr(${nominados.mes}, 1, 4) = ${String(anio)}`))
+      .orderBy(asc(nominados.mes))
+  ).map(nominadoPublico);
+  return {
+    anio,
+    actualizado: act[0]?.valor ?? null,
+    mensajes: por("mensajes"),
+    menciones: por("menciones"),
+    imagenes: por("imagenes"),
+    ganadores,
+  };
+}
+
+export async function aniosConDatos() {
+  await dbLista();
+  const filas = await db.selectDistinct({ anio: estadisticas.anio }).from(estadisticas);
+  const anios = new Set(filas.map((f) => f.anio));
+  anios.add(new Date().getFullYear());
+  return [...anios].sort((a, b) => b - a);
+}

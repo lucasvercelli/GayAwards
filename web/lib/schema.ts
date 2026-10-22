@@ -1,0 +1,66 @@
+import { sqliteTable, text, integer, primaryKey, uniqueIndex } from "drizzle-orm/sqlite-core";
+
+// Categorías (ternas) de los premios
+export const categorias = sqliteTable("categorias", {
+  id: text("id").primaryKey(), // slug, ej: "puto-de-oro"
+  titulo: text("titulo").notNull(),
+  descripcion: text("descripcion").notNull().default(""),
+  emoji: text("emoji").notNull().default("🏆"),
+  orden: integer("orden").notNull().default(0),
+});
+
+// Nominados de cada categoría
+export const nominados = sqliteTable(
+  "nominados",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    categoriaId: text("categoria_id").notNull(),
+    nombre: text("nombre").notNull(),
+    descripcion: text("descripcion").notNull().default(""),
+    emoji: text("emoji").notNull().default("✨"),
+    // Imagen: o un link externo, o un mensaje de Discord con adjunto (se refresca solo)
+    imagenUrl: text("imagen_url"),
+    discordChannelId: text("discord_channel_id"),
+    discordMessageId: text("discord_message_id"),
+    discordUrl: text("discord_url"),
+    tieneImagenDiscord: integer("tiene_imagen_discord").notNull().default(0),
+    // Datos extra de las frases ganadoras del mes
+    mes: text("mes"), // "2026-09"
+    autor: text("autor"), // quién la anotó
+    votosEncuesta: integer("votos_encuesta"),
+    origen: text("origen").notNull().default("manual"), // manual | mensual
+    creadoEn: integer("creado_en").notNull(),
+  },
+  (t) => [uniqueIndex("nominado_mensaje_unico").on(t.categoriaId, t.discordMessageId)]
+);
+
+// Votos: uno por persona por categoría
+export const votos = sqliteTable(
+  "votos",
+  {
+    votanteId: text("votante_id").notNull(),
+    votanteNombre: text("votante_nombre").notNull(),
+    categoriaId: text("categoria_id").notNull(),
+    nominadoId: integer("nominado_id").notNull(),
+    actualizadoEn: integer("actualizado_en").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.votanteId, t.categoriaId] })]
+);
+
+// Estadísticas que sube el bot (mensajes, menciones, imágenes por persona)
+export const estadisticas = sqliteTable(
+  "estadisticas",
+  {
+    anio: integer("anio").notNull(),
+    tipo: text("tipo").notNull(), // mensajes | menciones | imagenes
+    usuario: text("usuario").notNull(),
+    cantidad: integer("cantidad").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.anio, t.tipo, t.usuario] })]
+);
+
+// Configuración clave/valor (votación abierta, resultados públicos, etc.)
+export const config = sqliteTable("config", {
+  clave: text("clave").primaryKey(),
+  valor: text("valor").notNull(),
+});

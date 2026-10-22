@@ -1,0 +1,35 @@
+import { eq } from "drizzle-orm";
+import { db, dbLista } from "@/lib/db";
+import { nominados, votos } from "@/lib/schema";
+import { error, json, soloAdmin } from "@/lib/api";
+
+export async function PATCH(req: Request, ctx: RouteContext<"/api/admin/nominados/[id]">) {
+  const a = await soloAdmin();
+  if (a.error) return a.error;
+  const id = Number((await ctx.params).id);
+  const b = (await req.json().catch(() => ({}))) as {
+    nombre?: string;
+    descripcion?: string;
+    emoji?: string;
+    imagenUrl?: string | null;
+  };
+  const cambios: Partial<typeof nominados.$inferInsert> = {};
+  if (b.nombre?.trim()) cambios.nombre = b.nombre.trim();
+  if (b.descripcion !== undefined) cambios.descripcion = b.descripcion.trim();
+  if (b.emoji?.trim()) cambios.emoji = b.emoji.trim();
+  if (b.imagenUrl !== undefined) cambios.imagenUrl = b.imagenUrl?.trim() || null;
+  if (!Object.keys(cambios).length) return error("No hay nada para cambiar.");
+  await dbLista();
+  await db.update(nominados).set(cambios).where(eq(nominados.id, id));
+  return json({ ok: true });
+}
+
+export async function DELETE(_req: Request, ctx: RouteContext<"/api/admin/nominados/[id]">) {
+  const a = await soloAdmin();
+  if (a.error) return a.error;
+  const id = Number((await ctx.params).id);
+  await dbLista();
+  await db.delete(votos).where(eq(votos.nominadoId, id));
+  await db.delete(nominados).where(eq(nominados.id, id));
+  return json({ ok: true });
+}

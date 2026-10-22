@@ -1,0 +1,148 @@
+import { createClient, type Client } from "@libsql/client";
+import { drizzle, type LibSQLDatabase } from "drizzle-orm/libsql";
+import * as schema from "./schema";
+
+// En tu PC usa un archivo local (premios.db). En producción, Turso.
+const url = process.env.TURSO_DATABASE_URL || "file:premios.db";
+const authToken = process.env.TURSO_AUTH_TOKEN || undefined;
+
+type Globals = { client?: Client; db?: LibSQLDatabase<typeof schema>; listo?: Promise<void> };
+const g = globalThis as unknown as { __premios?: Globals };
+g.__premios ??= {};
+
+const client = (g.__premios.client ??= createClient({ url, authToken }));
+export const db = (g.__premios.db ??= drizzle(client, { schema }));
+
+// Las tablas se crean solas la primera vez: no hace falta correr migraciones.
+const TABLAS = [
+  `CREATE TABLE IF NOT EXISTS categorias (
+    id TEXT PRIMARY KEY,
+    titulo TEXT NOT NULL,
+    descripcion TEXT NOT NULL DEFAULT '',
+    emoji TEXT NOT NULL DEFAULT '🏆',
+    orden INTEGER NOT NULL DEFAULT 0
+  )`,
+  `CREATE TABLE IF NOT EXISTS nominados (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    categoria_id TEXT NOT NULL,
+    nombre TEXT NOT NULL,
+    descripcion TEXT NOT NULL DEFAULT '',
+    emoji TEXT NOT NULL DEFAULT '✨',
+    imagen_url TEXT,
+    discord_channel_id TEXT,
+    discord_message_id TEXT,
+    discord_url TEXT,
+    tiene_imagen_discord INTEGER NOT NULL DEFAULT 0,
+    mes TEXT,
+    autor TEXT,
+    votos_encuesta INTEGER,
+    origen TEXT NOT NULL DEFAULT 'manual',
+    creado_en INTEGER NOT NULL
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS nominado_mensaje_unico ON nominados (categoria_id, discord_message_id)`,
+  `CREATE TABLE IF NOT EXISTS votos (
+    votante_id TEXT NOT NULL,
+    votante_nombre TEXT NOT NULL,
+    categoria_id TEXT NOT NULL,
+    nominado_id INTEGER NOT NULL,
+    actualizado_en INTEGER NOT NULL,
+    PRIMARY KEY (votante_id, categoria_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS estadisticas (
+    anio INTEGER NOT NULL,
+    tipo TEXT NOT NULL,
+    usuario TEXT NOT NULL,
+    cantidad INTEGER NOT NULL,
+    PRIMARY KEY (anio, tipo, usuario)
+  )`,
+  `CREATE TABLE IF NOT EXISTS config (
+    clave TEXT PRIMARY KEY,
+    valor TEXT NOT NULL
+  )`,
+];
+
+// Categorías iniciales (las que tenías en la página). Se cargan solo si la base está vacía.
+const CATEGORIAS_INICIALES = [
+  {
+    id: "duo-gay",
+    titulo: "Dúo Gay del Año",
+    descripcion: "Elegí a la parejita más llora pija del año.",
+    emoji: "👯‍♂️",
+    nominados: [
+      { nombre: "Saba & Tomi", descripcion: "La lucha de LP es para tapar su amor.", emoji: "💅" },
+      { nombre: "Tomi & Facu", descripcion: "Mucha tensión gay de roles Oso-Twink.", emoji: "🔥" },
+      { nombre: "Feli & Nico", descripcion: "Vecinos con derecho.", emoji: "🐍" },
+      { nombre: "Lucas & Gulli", descripcion: "Yo puto no soy.", emoji: "✨" },
+    ],
+  },
+  {
+    id: "inventor",
+    titulo: "Inventor del Año",
+    descripcion: "El chupa pija que anota frases que nunca pasaron.",
+    emoji: "🧠",
+    nominados: [
+      { nombre: "Felipe", descripcion: "Encima está colorado el hijo de puta.", emoji: "🛌" },
+      { nombre: "Lucas", descripcion: "Si me van a votar se van a tener que parar de mano.", emoji: "🤡" },
+    ],
+  },
+  {
+    id: "escritor",
+    titulo: "Escritor del Año",
+    descripcion: "No deja pasar una el muy hijo de puta.",
+    emoji: "✍️",
+    nominados: [
+      { nombre: "Lucas", descripcion: "Y sí.", emoji: "📜" },
+      { nombre: "Gulli", descripcion: "Como debe ser.", emoji: "✒️" },
+    ],
+  },
+  {
+    id: "screenshot",
+    titulo: "Mejor Screenshot",
+    descripcion: "Putazo captado in fraganti.",
+    emoji: "📸",
+    nominados: [],
+  },
+  {
+    id: "puto-de-oro",
+    titulo: "Puto de Oro",
+    descripcion: "El que nadie quiere, pero todos anhelan. Compiten los ganadores de cada mes.",
+    emoji: "👑",
+    nominados: [],
+  },
+];
+
+export const CATEGORIA_MENSUAL = "puto-de-oro";
+
+async function preparar() {
+  for (const sql of TABLAS) await client.execute(sql);
+
+  const hay = await client.execute("SELECT COUNT(*) AS n FROM categorias");
+  if (Number(hay.rows[0].n) > 0) return;
+
+  const ahora = Date.now();
+  for (const [i, c] of CATEGORIAS_INICIALES.entries()) {
+    await client.execute({
+      sql: "INSERT INTO categorias (id, titulo, descripcion, emoji, orden) VALUES (?, ?, ?, ?, ?)",
+      args: [c.id, c.titulo, c.descripcion, c.emoji, i + 1],
+    });
+    for (const n of c.nominados) {
+      await client.execute({
+        sql: "INSERT INTO nominados (categoria_id, nombre, descripcion, emoji, creado_en) VALUES (?, ?, ?, ?, ?)",
+        args: [c.id, n.nombre, n.descripcion, n.emoji, ahora],
+      });
+    }
+  }
+  await client.execute({
+    sql: "INSERT OR IGNORE INTO config (clave, valor) VALUES ('votacion_abierta', '0'), ('resultados_publicos', '0')",
+    args: [],
+  });
+}
+
+/** Llamar antes de usar la base. Crea las tablas la primera vez. */
+export function dbLista() {
+  g.__premios!.listo ??= preparar().catch((e) => {
+    g.__premios!.listo = undefined; // reintentar en el próximo pedido
+    throw e;
+  });
+  return g.__premios!.listo;
+}
