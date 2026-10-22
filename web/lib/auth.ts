@@ -18,6 +18,32 @@ export const authOptions: NextAuthOptions = {
       clientId: process.env.DISCORD_CLIENT_ID ?? "",
       clientSecret: process.env.DISCORD_CLIENT_SECRET ?? "",
       authorization: { params: { scope: "identify guilds" } },
+      // Discord ahora devuelve un id_token (OpenID) junto al access_token, y la librería
+      // intenta validarlo y falla ("issuer must be configured"). Pedimos el token a mano
+      // y nos quedamos solo con lo que usamos.
+      token: {
+        url: "https://discord.com/api/oauth2/token",
+        async request({ params, provider, checks }) {
+          const cuerpo = new URLSearchParams({
+            grant_type: "authorization_code",
+            code: String(params.code ?? ""),
+            redirect_uri: provider.callbackUrl,
+            client_id: process.env.DISCORD_CLIENT_ID ?? "",
+            client_secret: process.env.DISCORD_CLIENT_SECRET ?? "",
+          });
+          if (checks.code_verifier) cuerpo.set("code_verifier", checks.code_verifier);
+          const res = await fetch("https://discord.com/api/oauth2/token", {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: cuerpo,
+          });
+          const datos = await res.json();
+          if (!res.ok) throw new Error(`Discord rechazó el login: ${JSON.stringify(datos)}`);
+          // eslint-disable-next-line @typescript-eslint/no-unused-vars
+          const { id_token, ...tokens } = datos;
+          return { tokens };
+        },
+      },
     }),
   ],
   session: { strategy: "jwt" },
