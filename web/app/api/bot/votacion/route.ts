@@ -23,6 +23,7 @@ export async function GET(req: Request) {
   const categorias = (await categoriasConNominados()).filter((c) => c.tipo === "votacion" && c.nominados.length > 0).length;
   return json({
     abierta: config.votacionAbierta,
+    avisar: config.avisoDiario,
     url: process.env.NEXTAUTH_URL ?? null,
     categorias,
     cierre: config.cierreVotacion,

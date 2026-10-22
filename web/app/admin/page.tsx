@@ -15,6 +15,7 @@ type Panel = {
     resultadosPublicos: boolean;
     tuAnioPublico: boolean;
     cuentaRegresiva: boolean;
+    avisoDiario: boolean;
     fechaGala: string | null;
     cierreVotacion: string | null;
   };
@@ -146,7 +147,7 @@ function PanelAdmin() {
       )}
 
       {/* Estado */}
-      <section className="grid sm:grid-cols-3 gap-4">
+      <section className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Interruptor
           titulo="Votación"
           encendido={p.config.votacionAbierta}
@@ -167,6 +168,13 @@ function PanelAdmin() {
           textoOn="Publicado: cada uno ve su resumen"
           textoOff="Oculto: solo lo ven los admins"
           onCambiar={(v) => cambiarConfig({ tuAnioPublico: v })}
+        />
+        <Interruptor
+          titulo="Aviso diario"
+          encendido={p.config.avisoDiario}
+          textoOn="El bot avisa a las 20 h en Discord"
+          textoOff="Apagado: el bot no avisa nada"
+          onCambiar={(v) => cambiarConfig({ avisoDiario: v })}
         />
       </section>
 

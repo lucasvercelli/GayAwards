@@ -9,6 +9,8 @@ export type Config = {
   tuAnioPublico: boolean;
   // Cuenta regresiva en el inicio (se prende desde Admin)
   cuentaRegresiva: boolean;
+  // El bot avisa en Discord todos los días (quiénes votaron / cuántos días faltan). Apagado por defecto.
+  avisoDiario: boolean;
   fechaGala: string | null; // ISO
   cierreVotacion: string | null; // ISO
 };
@@ -22,6 +24,7 @@ export async function leerConfig(): Promise<Config> {
     resultadosPublicos: m.resultados_publicos === "1",
     tuAnioPublico: m.tu_anio_publico === "1",
     cuentaRegresiva: m.cuenta_regresiva === "1",
+    avisoDiario: m.aviso_diario === "1",
     fechaGala: m.fecha_gala || null,
     cierreVotacion: m.cierre_votacion || null,
   };
@@ -34,6 +37,7 @@ export async function guardarConfig(cambios: Partial<Config>) {
     ["resultados_publicos", cambios.resultadosPublicos],
     ["tu_anio_publico", cambios.tuAnioPublico],
     ["cuenta_regresiva", cambios.cuentaRegresiva],
+    ["aviso_diario", cambios.avisoDiario],
   ];
   const textos: [string, string | null | undefined][] = [
     ["fecha_gala", cambios.fechaGala],
