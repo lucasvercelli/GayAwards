@@ -632,7 +632,7 @@ function FilaNominado({ n, jurado, accion, personas }: { n: Nominado; jurado: bo
     return (
       <li className="py-4">
         <form
-          className="grid sm:grid-cols-[5rem_1fr_9rem] gap-3"
+          className="grid sm:grid-cols-[1fr_9rem] gap-3"
           onSubmit={(e) => {
             e.preventDefault();
             accion(
@@ -641,7 +641,6 @@ function FilaNominado({ n, jurado, accion, personas }: { n: Nominado; jurado: bo
             ).then(() => setEditando(false));
           }}
         >
-          <input className={campo} value={f.emoji} onChange={(e) => setF({ ...f, emoji: e.target.value })} aria-label="Emoji" />
           <input className={campo} value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} aria-label="Nombre (quién la dijo)" placeholder="Nombre" />
           <input
             className={campo}
@@ -653,7 +652,7 @@ function FilaNominado({ n, jurado, accion, personas }: { n: Nominado; jurado: bo
             title="Año y mes, por ejemplo 2026-09. Vacío si no corresponde."
           />
           <textarea
-            className={`${campo} sm:col-span-3 min-h-20`}
+            className={`${campo} sm:col-span-2 min-h-20`}
             value={f.descripcion}
             onChange={(e) => setF({ ...f, descripcion: e.target.value })}
             aria-label="Frase o descripción"
@@ -661,14 +660,14 @@ function FilaNominado({ n, jurado, accion, personas }: { n: Nominado; jurado: bo
           />
           {!n.imagen?.startsWith("/api/imagen/") && (
             <input
-              className={`${campo} sm:col-span-3`}
+              className={`${campo} sm:col-span-2`}
               value={f.imagenUrl}
               onChange={(e) => setF({ ...f, imagenUrl: e.target.value })}
               aria-label="Link a una imagen"
               placeholder="Link a una imagen (opcional)"
             />
           )}
-          <div className="sm:col-span-3 flex gap-2">
+          <div className="sm:col-span-2 flex gap-2">
             <button className="btn btn-chicle py-2" disabled={!f.nombre.trim()}>Guardar</button>
             <button
               type="button"
@@ -688,7 +687,6 @@ function FilaNominado({ n, jurado, accion, personas }: { n: Nominado; jurado: bo
 
   return (
     <li className={`py-3 flex gap-3 items-start ${n.ganadorJurado ? "bg-oro/10 -mx-3 px-3 rounded-xl" : ""}`}>
-      <span className="text-2xl w-8 shrink-0" aria-hidden>{n.emoji}</span>
       {n.imagen && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={n.imagen} alt="" className="w-16 h-16 object-cover rounded-lg shrink-0" />
@@ -773,7 +771,7 @@ function NuevoNominado({ categoriaId, accion }: { categoriaId: string; accion: A
   const [f, setF] = useState(vacio);
   return (
     <form
-      className="grid sm:grid-cols-[5rem_1fr_2fr] gap-3 pt-2 border-t border-lila/10"
+      className="grid sm:grid-cols-[1fr_2fr] gap-3 pt-2 border-t border-lila/10"
       onSubmit={(e) => {
         e.preventDefault();
         accion(
@@ -782,12 +780,11 @@ function NuevoNominado({ categoriaId, accion }: { categoriaId: string; accion: A
         ).then(() => setF(vacio));
       }}
     >
-      <p className="sm:col-span-3 text-sm font-semibold text-lila pt-3">Agregar nominado</p>
-      <input className={`${campo} sm:col-span-3`} placeholder="Link de un mensaje de Discord (opcional, completa lo demás)" value={f.discordUrl} onChange={(e) => setF({ ...f, discordUrl: e.target.value })} />
-      <input className={campo} placeholder="🔥" value={f.emoji} onChange={(e) => setF({ ...f, emoji: e.target.value })} aria-label="Emoji" />
+      <p className="sm:col-span-2 text-sm font-semibold text-lila pt-3">Agregar nominado</p>
+      <input className={`${campo} sm:col-span-2`} placeholder="Link de un mensaje de Discord (opcional, completa lo demás)" value={f.discordUrl} onChange={(e) => setF({ ...f, discordUrl: e.target.value })} />
       <input className={campo} placeholder="Nombre" value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} aria-label="Nombre" />
       <input className={campo} placeholder="Descripción o frase" value={f.descripcion} onChange={(e) => setF({ ...f, descripcion: e.target.value })} aria-label="Descripción" />
-      <input className={`${campo} sm:col-span-2`} placeholder="Link a una imagen (opcional)" value={f.imagenUrl} onChange={(e) => setF({ ...f, imagenUrl: e.target.value })} aria-label="Imagen" />
+      <input className={campo} placeholder="Link a una imagen (opcional)" value={f.imagenUrl} onChange={(e) => setF({ ...f, imagenUrl: e.target.value })} aria-label="Imagen" />
       <button className="btn btn-chicle py-2" disabled={!f.nombre && !f.discordUrl}>Agregar</button>
     </form>
   );

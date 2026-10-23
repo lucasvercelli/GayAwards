@@ -72,11 +72,6 @@ export function TarjetaNominado({
         </>
       ) : (
         <div className="flex items-start gap-4">
-          {!n.imagen && (
-            <span className="text-5xl leading-none select-none" aria-hidden>
-              {n.emoji}
-            </span>
-          )}
           <div className="min-w-0">
             <p className="text-2xl font-extrabold" style={{ color }}>
               {n.nombre}
