@@ -51,6 +51,7 @@ const NOMBRES: Record<string, string> = {
   cerrar_encuestas: "Anunciar encuestas terminadas",
   encuesta_auto: "Encuesta automática",
   candidatas: "Traer frases para elegir",
+  probar_encuesta: "Probar la encuesta por privado",
   encuesta_manual: "Encuesta con frases elegidas",
   importar: "Encuestas viejas",
   mensaje: "Mandar mensaje",
@@ -70,10 +71,12 @@ function hace(ms: number) {
 const fecha = (iso?: string | null) =>
   iso ? new Date(iso).toLocaleString("es-AR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
 
+// El mes de la próxima encuesta: desde el 20 es el mes en curso (se vota el 1 del siguiente); antes, el anterior
 function mesPasado() {
   const d = new Date();
+  const enCurso = d.getDate() >= 20;
   d.setDate(1);
-  d.setMonth(d.getMonth() - 1);
+  if (!enCurso) d.setMonth(d.getMonth() - 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
@@ -419,6 +422,7 @@ function Acciones({ d, ordenar }: { d: DatosBot; ordenar: (tipo: string, args?: 
               if (confirm(`¿Publicar ya la encuesta de ${mes} con @everyone?`))
                 void pedirA("auto", "encuesta_auto", { mes, horas: horasEnc ? Number(horasEnc) : null, forzar });
             }, "btn-chicle")}
+            {boton("pruebaEnc", "Probar por privado", () => pedirA("pruebaEnc", "probar_encuesta", { mes }))}
             {boton("cand", "Elegir las frases a mano", async () => {
               setElegidas([]);
               const id = await pedirA("cand", "candidatas", { mes });

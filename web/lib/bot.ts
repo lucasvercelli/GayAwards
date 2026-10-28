@@ -10,6 +10,7 @@ export const TIPOS_ORDEN = [
   "cerrar_encuestas", // anunciar las encuestas que terminaron
   "encuesta_auto", // publicar la encuesta del mes con las más reaccionadas
   "candidatas", // traer las frases de un mes para elegir a mano
+  "probar_encuesta", // la encuesta del mes por privado, de prueba
   "encuesta_manual", // publicar la encuesta con las frases elegidas
   "importar", // encuestas viejas: vista previa o cargar
   "mensaje", // mandar un mensaje como el bot
