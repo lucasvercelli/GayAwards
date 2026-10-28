@@ -20,6 +20,11 @@ type Orden = {
   actualizadoEn: number;
 };
 
+type Seleccion = { mes: string; frases: { id: string; texto: string; acusado: string | null; reacciones: number; url: string }[]; guardadoPor: string | null; guardadoEn: number };
+
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const putom = (mes: string) => `PUTOM ${MESES[Number(mes.slice(5)) - 1]?.toUpperCase() ?? ""}`;
+
 type Candidata = { id: string; texto: string; acusado: string | null; reacciones: number; url: string; fecha: string | null };
 
 type DatosBot = {
@@ -340,6 +345,19 @@ function Acciones({ d, ordenar }: { d: DatosBot; ordenar: (tipo: string, args?: 
   const [forzar, setForzar] = useState(false);
   const [idCandidatas, setIdCandidatas] = useState<number | null>(null);
   const [elegidas, setElegidas] = useState<string[]>([]);
+  const [guardada, setGuardada] = useState<Seleccion | null>(null);
+  const cargarGuardada = useCallback(async (m: string) => {
+    try {
+      const r = await pedir<{ seleccion: Seleccion | null }>(`/api/admin/seleccion?mes=${m}`);
+      setGuardada(r.seleccion);
+    } catch {
+      setGuardada(null);
+    }
+  }, []);
+  useEffect(() => {
+    const t = setTimeout(() => void cargarGuardada(mes), 0);
+    return () => clearTimeout(t);
+  }, [mes, cargarGuardada]);
   const [anioImp, setAnioImp] = useState(String(anioActual));
   const [pregunta, setPregunta] = useState("");
   const [idVista, setIdVista] = useState<number | null>(null);
@@ -418,17 +436,51 @@ function Acciones({ d, ordenar }: { d: DatosBot; ordenar: (tipo: string, args?: 
             </label>
           </div>
           <div className="flex flex-wrap gap-2">
-            {boton("auto", "Publicar con las 10 más reaccionadas", () => {
-              if (confirm(`¿Publicar ya la encuesta de ${mes} con @everyone?`))
-                void pedirA("auto", "encuesta_auto", { mes, horas: horasEnc ? Number(horasEnc) : null, forzar });
-            }, "btn-chicle")}
-            {boton("pruebaEnc", "Probar por privado", () => pedirA("pruebaEnc", "probar_encuesta", { mes }))}
-            {boton("cand", "Elegir las frases a mano", async () => {
-              setElegidas([]);
+            {boton("cand", guardada ? "Cambiar las frases elegidas" : "Elegir las frases a mano", async () => {
+              setElegidas(guardada?.frases.map((f) => f.id) ?? []);
               const id = await pedirA("cand", "candidatas", { mes });
               if (id) setIdCandidatas(id);
+            }, "btn-chicle")}
+            {boton("pruebaEnc", "Probar por privado", () => pedirA("pruebaEnc", "probar_encuesta", { mes }))}
+            {boton("auto", guardada ? "Publicar ahora (con las guardadas)" : "Publicar ahora (las 10 más reaccionadas)", () => {
+              if (confirm(`¿Publicar ya ${putom(mes)} con @everyone?`))
+                void pedirA("auto", "encuesta_auto", { mes, horas: horasEnc ? Number(horasEnc) : null, forzar });
             })}
           </div>
+          {guardada ? (
+            <div className="rounded-xl border border-oro/40 bg-oro/10 p-4 space-y-2">
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="font-semibold text-oro">
+                  Guardadas para {putom(mes)} ({guardada.frases.length})
+                </p>
+                <span className="text-xs text-lila">
+                  {guardada.guardadoPor ? `por ${guardada.guardadoPor} · ` : ""}
+                  {hace(guardada.guardadoEn)}
+                </span>
+                <button
+                  type="button"
+                  className="ml-auto text-sm underline text-lila hover:text-crema"
+                  onClick={async () => {
+                    if (!confirm("¿Vaciar la selección? El día 1 van a ir las 10 más reaccionadas.")) return;
+                    await pedir("/api/admin/seleccion", { method: "DELETE", body: JSON.stringify({ mes }) });
+                    setGuardada(null);
+                  }}
+                >
+                  Vaciar
+                </button>
+              </div>
+              <ol className="text-sm space-y-1 list-decimal pl-5">
+                {guardada.frases.map((f) => (
+                  <li key={f.id}>
+                    <span className="font-bold">{f.acusado ?? "?"}:</span> {f.texto}
+                  </li>
+                ))}
+              </ol>
+              <p className="text-xs text-lila">El día 1 el bot publica {putom(mes)} con estas, en este orden. Si se borró alguna del canal, la saltea.</p>
+            </div>
+          ) : (
+            <p className="text-sm text-lila">Si no eligen nada, el día 1 van las 10 frases más reaccionadas del mes.</p>
+          )}
           {candidatas && enMarcha(candidatas) && <p className="text-sm text-lila">Buscando las frases de ese mes en el canal…</p>}
           {candidatas?.estado === "error" && <p className="text-sm text-rojo">{candidatas.resultado}</p>}
           {candidatas?.estado === "ok" && Array.isArray(candidatas.datos) && (
@@ -459,12 +511,34 @@ function Acciones({ d, ordenar }: { d: DatosBot; ordenar: (tipo: string, args?: 
                   );
                 })}
               </ul>
-              {boton("manual", `Publicar con ${elegidas.length} frases`, () => {
-                if (confirm(`¿Publicar ya la encuesta de ${mes} con ${elegidas.length} frases y @everyone?`))
-                  void pedirA("manual", "encuesta_manual", { mes, ids: elegidas, horas: horasEnc ? Number(horasEnc) : null, forzar }).then(
-                    (id) => id && setIdCandidatas(null)
-                  );
-              }, "btn-chicle", elegidas.length < 2)}
+              <div className="flex flex-wrap gap-2">
+                {boton("guardar", `Guardar para el día 1 (${elegidas.length})`, async () => {
+                  const lista = candidatas.datos as Candidata[];
+                  const frases = elegidas
+                    .map((id) => lista.find((c) => c.id === id))
+                    .filter(Boolean)
+                    .map((c) => ({ id: c!.id, texto: c!.texto, acusado: c!.acusado, reacciones: c!.reacciones, url: c!.url }));
+                  setEnviando("guardar");
+                  try {
+                    const r = await pedir<{ seleccion: Seleccion }>("/api/admin/seleccion", {
+                      method: "PUT",
+                      body: JSON.stringify({ mes, frases }),
+                    });
+                    setGuardada(r.seleccion);
+                    setIdCandidatas(null);
+                  } catch (e) {
+                    alert((e as Error).message);
+                  } finally {
+                    setEnviando(null);
+                  }
+                }, "btn-chicle", elegidas.length < 2)}
+                {boton("manual", "Publicar ahora", () => {
+                  if (confirm(`¿Publicar ya ${putom(mes)} con ${elegidas.length} frases y @everyone?`))
+                    void pedirA("manual", "encuesta_manual", { mes, ids: elegidas, horas: horasEnc ? Number(horasEnc) : null, forzar }).then(
+                      (id) => id && setIdCandidatas(null)
+                    );
+                }, "btn-fantasma", elegidas.length < 2)}
+              </div>
             </div>
           )}
         </div>
