@@ -29,7 +29,9 @@ export function partesFrase(texto: string): Partes {
   const t = (texto ?? "").trim();
   const marcas = [...t.matchAll(HABLANTE)];
   if (!marcas.length) {
-    return { lineas: [{ quien: null, ...separarComentario(t) }] };
+    // '@Risen "sacame esta verga de aca"': la mención adelante de la frase entre comillas sobra
+    const sinMencion = t.replace(/^@[^\s@"“”]+\s+(?=["“«])/u, "");
+    return { lineas: [{ quien: null, ...separarComentario(sinMencion) }] };
   }
   const contexto = t.slice(0, marcas[0].index).trim().replace(/[;,]+$/, "").trim();
   const lineas: Linea[] = marcas.map((m, i) => {
