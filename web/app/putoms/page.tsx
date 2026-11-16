@@ -47,6 +47,10 @@ function Calendario() {
 
   const hoy = new Date();
   const mesesConGanador = new Set(d.ganadores.map((g) => g.mes));
+  // Los admins pueden ir a cualquier año desde 2025, aunque todavía no tenga nada cargado
+  const anios = esAdmin
+    ? Array.from(new Set([...d.anios, ...Array.from({ length: hoy.getFullYear() - 2024 }, (_, k) => 2025 + k), d.anio])).sort((a, b) => b - a)
+    : d.anios;
 
   return (
     <section className="pt-6">
@@ -61,14 +65,14 @@ function Calendario() {
           <p className="text-lila">
             <span className="text-4xl font-extrabold text-crema tabular-nums">{mesesConGanador.size}</span> de 12
           </p>
-          {d.anios.length > 1 && (
+          {anios.length > 1 && (
             <select
               value={anio}
               onChange={(e) => setAnio(Number(e.target.value))}
               aria-label="Año"
               className="bg-terciopelo border border-lila/30 rounded-lg px-3 py-2 text-crema"
             >
-              {d.anios.map((a) => (
+              {anios.map((a) => (
                 <option key={a} value={a}>
                   {a}
                 </option>
