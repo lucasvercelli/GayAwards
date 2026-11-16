@@ -25,9 +25,13 @@ export default function Putoms() {
 }
 
 function Calendario() {
+  const { data: sesion } = useSession();
+  const esAdmin = Boolean(sesion?.user?.esAdmin);
   const [anio, setAnio] = useState(new Date().getFullYear());
   const [d, setD] = useState<Datos | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
+  const recargar = () => setVersion((v) => v + 1);
 
   useEffect(() => {
     pedir<Datos>(`/api/putoms?anio=${anio}`)
@@ -36,7 +40,7 @@ function Calendario() {
         setError(null);
       })
       .catch((e) => setError(e.message));
-  }, [anio]);
+  }, [anio, version]);
 
   if (error) return <Aviso titulo="No se pudieron cargar los Putoms" texto={error} />;
   if (!d) return <Cargando />;
@@ -117,8 +121,10 @@ function Calendario() {
                           <TextoMes texto={g.descripcion} claro={claro} />
                         </blockquote>
                         {varias && <Firma g={g} claro={claro} />}
+                        {esAdmin && <EditarGanadora g={g} onListo={recargar} />}
                       </figure>
                     ))}
+                    {esAdmin && <AgregarGanadora mes={clave} otra onListo={recargar} />}
                   </div>
 
                   {varias ? (
@@ -150,6 +156,7 @@ function Calendario() {
                   <span className="w-2.5 h-2.5 rounded-full bg-chicle animate-pulse shrink-0" aria-hidden />
                   Se está anotando. Se vota el 1 de {siguiente}.
                 </p>
+                {esAdmin && <AgregarGanadora mes={clave} onListo={recargar} />}
               </li>
             );
           }
@@ -167,6 +174,7 @@ function Calendario() {
                 </span>
               </header>
               <p className="text-sm sm:text-base text-lila/60">{esFuturo ? "Todavía no pasó." : "Sin ganadora."}</p>
+              {esAdmin && !esFuturo && <AgregarGanadora mes={clave} onListo={recargar} />}
             </li>
           );
         })}
@@ -221,5 +229,111 @@ function TextoMes({ texto, claro }: { texto: string; claro: string }) {
       </span>
       {l.comentario && <span className="block mt-2 text-base font-normal italic text-crema/70">{l.comentario}</span>}
     </>
+  );
+}
+
+const campoChico = "w-full bg-noche border border-lila/30 rounded-lg px-3 py-2 text-base font-normal placeholder:text-lila/60";
+
+/** Solo admins: corregir o sacar una ganadora (por ejemplo, de las encuestas viejas importadas) */
+function EditarGanadora({ g, onListo }: { g: Ganador; onListo: () => void }) {
+  const [abierto, setAbierto] = useState(false);
+  const [f, setF] = useState({ nombre: g.nombre, descripcion: g.descripcion });
+  const [ocupado, setOcupado] = useState(false);
+  const hacer = async (fn: () => Promise<unknown>) => {
+    setOcupado(true);
+    try {
+      await fn();
+      setAbierto(false);
+      onListo();
+    } catch (e) {
+      alert((e as Error).message);
+    } finally {
+      setOcupado(false);
+    }
+  };
+  if (!abierto) {
+    return (
+      <div className="flex gap-4 text-xs text-lila">
+        <button className="hover:text-crema underline decoration-dotted" onClick={() => setAbierto(true)}>
+          Editar
+        </button>
+        <button
+          className="hover:text-rojo underline decoration-dotted"
+          onClick={() =>
+            confirm(`¿Sacar a ${g.nombre} de los Putoms?`) &&
+            hacer(() => pedir(`/api/admin/nominados/${g.id}`, { method: "DELETE" }))
+          }
+        >
+          Sacar
+        </button>
+      </div>
+    );
+  }
+  return (
+    <form
+      className="grid gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void hacer(() => pedir(`/api/admin/nominados/${g.id}`, { method: "PATCH", body: JSON.stringify(f) }));
+      }}
+    >
+      <input className={campoChico} value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} aria-label="Quién la dijo" />
+      <textarea className={`${campoChico} min-h-20`} value={f.descripcion} onChange={(e) => setF({ ...f, descripcion: e.target.value })} aria-label="Frase" />
+      <div className="flex gap-2">
+        <button className="btn btn-chicle py-1.5 px-4 text-sm" disabled={ocupado}>
+          Guardar
+        </button>
+        <button type="button" className="btn btn-fantasma py-1.5 px-4 text-sm" onClick={() => setAbierto(false)}>
+          Cancelar
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** Solo admins: cargar a mano la ganadora de un mes (o una más, si hubo empate) */
+function AgregarGanadora({ mes, otra = false, onListo }: { mes: string; otra?: boolean; onListo: () => void }) {
+  const [abierto, setAbierto] = useState(false);
+  const [f, setF] = useState({ nombre: "", descripcion: "" });
+  const [ocupado, setOcupado] = useState(false);
+  if (!abierto) {
+    return (
+      <button className="self-start text-xs text-lila hover:text-crema underline decoration-dotted" onClick={() => setAbierto(true)}>
+        {otra ? "+ Agregar otra (empate)" : "+ Cargar a mano"}
+      </button>
+    );
+  }
+  return (
+    <form
+      className="grid gap-2 w-full"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setOcupado(true);
+        try {
+          await pedir("/api/admin/nominados", {
+            method: "POST",
+            body: JSON.stringify({ mensual: true, mes, nombre: f.nombre, descripcion: f.descripcion }),
+          });
+          setAbierto(false);
+          setF({ nombre: "", descripcion: "" });
+          onListo();
+        } catch (er) {
+          alert((er as Error).message);
+        } finally {
+          setOcupado(false);
+        }
+      }}
+    >
+      <input className={campoChico} placeholder="Quién la dijo" value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} />
+      <textarea className={`${campoChico} min-h-20`} placeholder="La frase" value={f.descripcion} onChange={(e) => setF({ ...f, descripcion: e.target.value })} />
+      <div className="flex gap-2">
+        <button className="btn btn-chicle py-1.5 px-4 text-sm" disabled={ocupado || !f.nombre.trim() || !f.descripcion.trim()}>
+          Guardar
+        </button>
+        <button type="button" className="btn btn-fantasma py-1.5 px-4 text-sm" onClick={() => setAbierto(false)}>
+          Cancelar
+        </button>
+      </div>
+    </form>
   );
 }

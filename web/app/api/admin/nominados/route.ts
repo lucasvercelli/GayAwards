@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { db, dbLista } from "@/lib/db";
+import { db, dbLista, CATEGORIA_MENSUAL } from "@/lib/db";
 import { categorias, nominados } from "@/lib/schema";
 import { error, json, soloAdmin } from "@/lib/api";
 import { nombreDe, parsearLinkDiscord, primeraImagen, separarFrase, traerMensaje } from "@/lib/discord";
@@ -16,7 +16,13 @@ export async function POST(req: Request) {
     emoji?: string;
     imagenUrl?: string;
     discordUrl?: string;
+    mes?: string; // con "mensual": ganadora de ese mes cargada a mano (Putoms)
+    mensual?: boolean;
   };
+  if (b.mensual) {
+    if (!b.mes || !/^\d{4}-(0[1-9]|1[0-2])$/.test(b.mes)) return error("Falta el mes (año-mes).");
+    b.categoriaId = CATEGORIA_MENSUAL;
+  }
   if (!b.categoriaId) return error("Elegí una categoría.");
   await dbLista();
   const [cat] = await db.select().from(categorias).where(eq(categorias.id, b.categoriaId));
@@ -29,7 +35,8 @@ export async function POST(req: Request) {
     emoji: b.emoji?.trim() || "✨",
     imagenUrl: b.imagenUrl?.trim() || null,
     creadoEn: Date.now(),
-    origen: "manual",
+    origen: b.mensual ? "mensual" : "manual",
+    ...(b.mensual ? { mes: b.mes, emoji: "👑" } : {}),
   };
 
   if (b.discordUrl?.trim()) {
@@ -48,7 +55,7 @@ export async function POST(req: Request) {
     if (!nuevo.descripcion) nuevo.descripcion = frase;
     nuevo.autor = nombreDe(m.author);
     nuevo.tieneImagenDiscord = primeraImagen(m) ? 1 : 0;
-    nuevo.mes = m.timestamp.slice(0, 7);
+    if (!b.mensual) nuevo.mes = m.timestamp.slice(0, 7);
   }
 
   if (!nuevo.nombre) return error("Ponele un nombre al nominado.");
