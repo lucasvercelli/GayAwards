@@ -66,15 +66,19 @@ function Firma({ nombre, cargo = "JURADO" }: { nombre: string; cargo?: string })
 
 // Diploma para un ganador: /api/diploma/{categoria}?n=0 (con empate, n elige a cuál)
 export async function GET(req: NextRequest, ctx: RouteContext<"/api/diploma/[categoria]">) {
+  const anioPedido = Number(req.nextUrl.searchParams.get("anio")) || undefined;
+  const gala = await premiosDeLaGala(anioPedido);
+  if (!gala) return error("No hay ganadores de ese año.", 404);
   if (!esElBot(req)) {
     const u = await usuarioActual();
     if (!u) return error("Tenés que iniciar sesión.", 401);
-    const config = await leerConfig();
-    if (!u.esAdmin && !config.resultadosPublicos) return error("Los ganadores todavía no se publicaron.", 403);
+    // Los de galas pasadas los ve cualquiera; los de este año, cuando se publican
+    if (!gala.archivo && !u.esAdmin && !(await leerConfig()).resultadosPublicos)
+      return error("Los ganadores todavía no se publicaron.", 403);
   }
   const { categoria } = await ctx.params;
   const n = Number(req.nextUrl.searchParams.get("n") ?? 0);
-  const { anio, premios, jurado, fecha } = await premiosDeLaGala();
+  const { anio, premios, jurado, fecha } = gala;
   const premio = premios.find((p) => p.categoriaId === categoria);
   const g = premio?.ganadores[n];
   if (!premio || !g) return error("Esa categoría no tiene ganador todavía.", 404);

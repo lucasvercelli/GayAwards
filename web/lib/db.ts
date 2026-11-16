@@ -206,6 +206,32 @@ async function preparar() {
   }
 
   await cargarNombresIniciales();
+  await cargarGala2025();
+}
+
+// Los ganadores de la gala 2025 que pasó Lucas el 15/11/2026. Se cargan una sola vez; después se editan en Admin.
+async function cargarGala2025() {
+  const ya = await client.execute("SELECT valor FROM config WHERE clave IN ('archivo_2025', 'archivo_2025_v1')");
+  if (ya.rows.length) return;
+  const premios = [
+    ["jorge-luis-borgay", "Jorge Luis Borgay", ["Asterius"]],
+    ["nicola-tesla", "Nicola Tesla", ["Felipe"]],
+    ["lloron-de-oro", "Llorón de Oro", ["Nico"]],
+    ["duo-gay", "Dúo Gay", ["Asterius & Tomi"]],
+    ["bolas-de-oro", "Bolas de Oro", ["Laucha"]],
+    ["frases-consecutivas", "Frases Consecutivas", ["Laucha"]],
+    ["contenido-audiovisual", "Contenido Audiovisual", ["Nico"]],
+    ["puto-de-oro", "Puto de Oro", ["Felipe"]],
+  ].map(([categoriaId, titulo, nombres]) => ({
+    categoriaId,
+    titulo,
+    ganadores: (nombres as string[]).map((nombre) => ({ nombre, frase: null })),
+  }));
+  await client.execute({
+    sql: "INSERT OR IGNORE INTO config (clave, valor) VALUES ('archivo_2025', ?)",
+    args: [JSON.stringify({ anio: 2025, premios })],
+  });
+  await client.execute("INSERT OR REPLACE INTO config (clave, valor) VALUES ('archivo_2025_v1', '1')");
 }
 
 // Nombres reales que pasó Lucas el 22/10/2026. Se cargan una sola vez; después se editan en Admin → Nombres.

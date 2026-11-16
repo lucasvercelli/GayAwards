@@ -259,6 +259,9 @@ function PanelAdmin() {
       {/* Nombres reales */}
       <SeccionNombres accion={accion} />
 
+      {/* Ganadores de galas anteriores */}
+      <SeccionArchivo accion={accion} />
+
       {/* Quién votó */}
       <section>
         <h2 className="text-2xl font-extrabold">Quién votó</h2>
@@ -1147,6 +1150,72 @@ function CuentaRegresivaAdmin({ config, accion }: { config: Panel["config"]; acc
           aviso: la votación se cierra con el interruptor de arriba. Con el aviso diario prendido (sección del bot), el bot
           avisa en Discord cuántos días faltan.
         </p>
+      </form>
+    </section>
+  );
+}
+
+function SeccionArchivo({ accion }: { accion: Accion }) {
+  const anioActual = new Date().getMonth() < 2 ? new Date().getFullYear() - 1 : new Date().getFullYear();
+  const [anio, setAnio] = useState(anioActual - 1);
+  const [texto, setTexto] = useState<string | null>(null);
+  const [guardado, setGuardado] = useState("");
+
+  useEffect(() => {
+    pedir<{ texto: string }>(`/api/admin/archivo?anio=${anio}`)
+      .then((r) => {
+        setTexto(r.texto);
+        setGuardado(r.texto);
+      })
+      .catch(() => setTexto(""));
+  }, [anio]);
+
+  if (texto === null) return null;
+  const anios = Array.from({ length: Math.max(1, anioActual - 2025) }, (_, k) => anioActual - 1 - k);
+
+  return (
+    <section>
+      <h2 className="text-2xl font-extrabold">Galas anteriores</h2>
+      <p className="text-lila mt-1 max-w-2xl">
+        Los ganadores de otros años, para el Salón de la Fama y sus diplomas. Una línea por premio:{" "}
+        <code className="text-chicle">Categoría: Ganador</code>. Con empate, los nombres separados por coma; con frase,{" "}
+        <code className="text-chicle">Puto de Oro: Feli - la frase</code>.
+      </p>
+      <form
+        className="mt-4 max-w-xl"
+        onSubmit={(e) => {
+          e.preventDefault();
+          accion(async () => {
+            await pedir("/api/admin/archivo", { method: "PUT", body: JSON.stringify({ anio, texto }) });
+            setGuardado(texto);
+          }, `Gala ${anio} guardada`);
+        }}
+      >
+        {anios.length > 1 && (
+          <select className={`${campo} mb-3 w-40`} value={anio} onChange={(e) => setAnio(Number(e.target.value))} aria-label="Año">
+            {anios.map((a) => (
+              <option key={a} value={a}>
+                {a}
+              </option>
+            ))}
+          </select>
+        )}
+        <textarea
+          className={`${campo} font-mono text-sm min-h-56`}
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+          placeholder={"Puto de Oro: Felipe\nLlorón de Oro: Nico"}
+          aria-label={`Ganadores de la gala ${anio}`}
+          spellCheck={false}
+        />
+        <div className="mt-3 flex items-center gap-4">
+          <button className="btn btn-chicle py-2" disabled={texto === guardado}>
+            Guardar {anio}
+          </button>
+          <a href="/salon" className="text-sm underline text-lila hover:text-crema">
+            Ver en el Salón de la Fama
+          </a>
+        </div>
       </form>
     </section>
   );
