@@ -70,6 +70,19 @@ function Escenario() {
           <span className="text-sm text-lila">Para pasarla en la tele: pantalla completa, sonido y control con teclado.</span>
         </div>
       )}
+      {r.publicados && (
+        <Link
+          href="/salon"
+          className="mb-8 flex items-center gap-4 rounded-2xl border border-oro/40 bg-oro/10 px-5 py-4 hover:bg-oro/20 transition-colors"
+        >
+          <span className="text-3xl" aria-hidden>🏆</span>
+          <span>
+            <span className="block font-extrabold text-oro">Salón de la Fama</span>
+            <span className="block text-sm text-crema/80">Los trofeos y los diplomas de los ganadores.</span>
+          </span>
+          <span className="ml-auto text-oro" aria-hidden>→</span>
+        </Link>
+      )}
       <div className="flex gap-1.5 mb-10" aria-hidden>
         {cats.map((c, k) => (
           <span

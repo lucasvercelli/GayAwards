@@ -1,6 +1,5 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { ImageResponse } from "next/og";
+import { fuentes } from "@/lib/fuentes-og";
 import type { NextRequest } from "next/server";
 import { esAdminId } from "@/lib/auth";
 import { error, esElBot } from "@/lib/api";
@@ -14,28 +13,6 @@ export const runtime = "nodejs";
 
 const FRANJAS = ["#e40303", "#ff8c00", "#ffed00", "#008026", "#24408e", "#732982"];
 const CLAROS = ["#ff8a8a", "#ffc46b", "#fff27a", "#7fe0a0", "#8fb4ff", "#d29bff"];
-
-async function fuentes() {
-  const leer = (f: string) => readFile(join(process.cwd(), "assets/fuentes", f));
-  const [disco, o4, o7, o8, oe, oc4, oc8] = await Promise.all([
-    leer("shrikhand-latin-400-normal.woff"),
-    leer("onest-latin-400-normal.woff"),
-    leer("onest-latin-700-normal.woff"),
-    leer("onest-latin-800-normal.woff"),
-    leer("onest-latin-ext-400-normal.woff"),
-    leer("onest-cyrillic-400-normal.woff"),
-    leer("onest-cyrillic-800-normal.woff"),
-  ]);
-  return [
-    { name: "Disco", data: disco, weight: 400 as const, style: "normal" as const },
-    { name: "Onest", data: o4, weight: 400 as const, style: "normal" as const },
-    { name: "Onest", data: o7, weight: 700 as const, style: "normal" as const },
-    { name: "Onest", data: o8, weight: 800 as const, style: "normal" as const },
-    { name: "Onest", data: oe, weight: 400 as const, style: "normal" as const },
-    { name: "Onest", data: oc4, weight: 400 as const, style: "normal" as const },
-    { name: "Onest", data: oc8, weight: 800 as const, style: "normal" as const },
-  ];
-}
 
 // La tarjeta de Tu año como imagen, para que el bot la publique en Discord (/tu_anio)
 export async function GET(req: NextRequest, ctx: RouteContext<"/api/bot/tu-anio/[id]">) {

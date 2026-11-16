@@ -15,7 +15,7 @@ export function Marco({ children, ancho = "max-w-5xl" }: { children: React.React
   const { data } = useSession();
   const ruta = usePathname();
   const links = data?.user?.esAdmin
-    ? [...LINKS, { href: "/datos", texto: "Datos" }, { href: "/admin", texto: "Admin" }]
+    ? [...LINKS, { href: "/salon", texto: "Salón" }, { href: "/datos", texto: "Datos" }, { href: "/admin", texto: "Admin" }]
     : LINKS;
 
   return (

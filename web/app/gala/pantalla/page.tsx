@@ -11,6 +11,13 @@ import type { CategoriaResultado, FilaResultado } from "@/lib/datos";
 import { despertarAudio, fanfarria, platillo, redoble, tin, whoosh } from "@/lib/sonidos";
 import { callar, hablar, hayVoz } from "@/lib/voz";
 import { fraseEnUnaLinea } from "@/lib/frase";
+import dynamic from "next/dynamic";
+
+// three.js solo en el navegador
+const Trofeo3D = dynamic(() => import("@/components/Trofeo3D").then((m) => m.Trofeo3D), {
+  ssr: false,
+  loading: () => <div className="w-full h-full grid place-items-center text-[13vh]" aria-hidden>🏆</div>,
+});
 import { Frase } from "@/components/Frase";
 import { esFraseNominado } from "@/lib/frase";
 
@@ -223,7 +230,7 @@ function Escenario({ cats, anio, apertura }: { cats: CategoriaResultado[]; anio:
         {paso.tipo === "categoria" && <Categoria cat={paso.cat} n={paso.n} total={cats.length} claro={claro} />}
         {paso.tipo === "nominados" && <Nominados cat={paso.cat} claro={claro} sonido={sonido} leer={leer} />}
         {paso.tipo === "revelacion" && (
-          <Revelacion cat={paso.cat} claro={claro} sonido={sonido} leer={leer} controlRef={revelacion} onFase={setFase} />
+          <Revelacion cat={paso.cat} anio={anio} claro={claro} sonido={sonido} leer={leer} controlRef={revelacion} onFase={setFase} />
         )}
         {paso.tipo === "resultados" && <Resultados cat={paso.cat} claro={claro} />}
         {paso.tipo === "final" && <Final cats={cats} anio={anio} sonido={sonido} />}
@@ -601,8 +608,10 @@ function Revelacion({
   leer,
   controlRef,
   onFase,
+  anio,
 }: {
   cat: CategoriaResultado;
+  anio: number;
   claro: string;
   sonido: boolean;
   leer: boolean;
@@ -710,9 +719,16 @@ function Revelacion({
 
       {fase === "ganador" && ganadores.length > 0 && (
         <div className="relative flex flex-col items-center" aria-live="polite">
-          <div className={`cae leading-none ${muchos ? "text-[8vh] mb-[1vh]" : "text-[13vh] mb-[2vh]"}`} aria-hidden>
-            {empate ? "🤝" : "🏆"}
-          </div>
+          {!empate && !ganadores[0].imagen ? (
+            // El trofeo 3D con el nombre grabado, que cae y gira
+            <div className="cae w-[42vh] h-[30vh] -mb-[1vh]">
+              <Trofeo3D nombre={ganadores[0].nombre} premio={cat.titulo} anio={anio} zoom={1.15} className="w-full h-full" />
+            </div>
+          ) : (
+            <div className={`cae leading-none ${muchos ? "text-[8vh] mb-[1vh]" : "text-[13vh] mb-[2vh]"}`} aria-hidden>
+              {empate ? "🤝" : "🏆"}
+            </div>
+          )}
           {empate && (
             <p className="entra text-[3.4vh] font-bold text-oro mb-[2.5vh]">
               ¡Empate{muchos ? ` entre ${ganadores.length}` : ""}!
