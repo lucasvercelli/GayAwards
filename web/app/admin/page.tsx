@@ -55,6 +55,7 @@ const CALCULOS: Record<string, string> = {
   ovacion: "Ovación: frase con más reacciones",
   reincidente: "Reincidente: más veces en la encuesta del mes",
   consecutivas: "Frases consecutivas: más frases seguidas",
+  putoms: "Más Putoms: el que más veces ganó la encuesta del mes",
   revelacion: "Revelación: el que más creció vs. el año anterior",
   mas_anotado: "El más anotado: más menciones",
   mas_anota: "El que más anota: más mensajes",

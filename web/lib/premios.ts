@@ -1,7 +1,8 @@
 import { normalClave } from "@/lib/nombres";
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, dbLista } from "./db";
-import { ajustesAuto, config, estadisticas } from "./schema";
+import { ajustesAuto, config, estadisticas, nominados } from "./schema";
+import { leerApodos } from "./apodos";
 
 /** Año de la edición: la gala de enero/febrero es del año anterior */
 export function anioEdicion(fecha = new Date()) {
@@ -33,6 +34,7 @@ export const CLAVES_AUTOMATICAS: Record<string, { nombre: string; explicacion: s
   ovacion: { nombre: "Ovación de Oro", explicacion: "La frase con más reacciones." },
   reincidente: { nombre: "Reincidente", explicacion: "El que más veces llegó a la encuesta del mes." },
   consecutivas: { nombre: "Frases Consecutivas", explicacion: "Más frases seguidas sin que nadie se meta en el medio." },
+  putoms: { nombre: "Más Putoms", explicacion: "El que más veces ganó la encuesta del mes (PUTOM)." },
   revelacion: { nombre: "Revelación del Año", explicacion: "El que más creció en anotaciones respecto del año anterior." },
   mas_anotado: { nombre: "El más anotado", explicacion: "Al que más mencionaron en frases." },
   mas_anota: { nombre: "El que más anota", explicacion: "El que más mensajes mandó al canal." },
@@ -62,6 +64,8 @@ export type FilaAutomatica = {
   detalle: string;
   claveFila: string;
   editado: boolean;
+  /** Para desempatar: entre los que empatan gana el que tiene el menor (por ejemplo, quién llegó primero) */
+  desempate?: string | null;
 };
 
 export const NOMINADOS_AUTOMATICOS = 6;
@@ -121,8 +125,43 @@ export async function filasAutomaticas(
         discordUrl: x.url,
         valor: x.cantidad,
         detalle: `${x.cantidad} seguidas`,
+        // Con empate gana el que llegó primero a esa racha
+        desempate: x.hasta ?? null,
       }));
       break;
+    case "putoms": {
+      // Ganadores de cada mes del año (como en Putoms), contados por persona
+      const filasMes = await db
+        .select({ nombre: nominados.nombre, mes: nominados.mes, discordUserId: nominados.discordUserId })
+        .from(nominados)
+        .where(and(eq(nominados.origen, "mensual"), sql`substr(${nominados.mes}, 1, 4) = ${String(anio)}`));
+      const apodos = await leerApodos();
+      const porPersona = new Map<string, { nombre: string; meses: string[] }>();
+      for (const f of filasMes) {
+        if (!f.mes) continue;
+        const real = apodos.get(normalClave(f.nombre)) ?? f.nombre;
+        const k = f.discordUserId ?? normalClave(real);
+        const p = porPersona.get(k) ?? { nombre: real, meses: [] };
+        if (!p.meses.includes(f.mes)) p.meses.push(f.mes);
+        porPersona.set(k, p);
+      }
+      const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+      filas = [...porPersona.values()].map((x) => {
+        const meses = x.meses.sort();
+        const nombres = meses.map((m) => MESES[Number(m.slice(5)) - 1]);
+        const lista = nombres.length > 1 ? `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}` : nombres[0];
+        return {
+          nombre: x.nombre,
+          descripcion: `Ganó el PUTOM de ${lista}.`,
+          discordUrl: null,
+          valor: meses.length,
+          detalle: plural(meses.length, "PUTOM", "PUTOMs"),
+          // Con empate gana el que llegó primero a esa cantidad
+          desempate: meses[meses.length - 1],
+        };
+      });
+      break;
+    }
     case "mas_anotado":
     case "mas_anota": {
       const r = await rankingDe(anio, clave === "mas_anotado" ? "menciones" : "mensajes");

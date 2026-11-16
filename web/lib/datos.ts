@@ -163,6 +163,12 @@ export async function resultados() {
       if (c.tipo === "automatica") {
         const { filas, pendiente, ocultos } = await filasAutomaticas(c.clave, anio, c.id);
         const max = filas[0]?.valor ?? 0;
+        // Desempate: si todos los empatados tienen con qué desempatar, gana el menor (el que llegó primero)
+        const empatados = filas.filter((f) => f.valor === max);
+        const primero =
+          empatados.length > 1 && empatados.every((f) => f.desempate)
+            ? empatados.map((f) => f.desempate as string).sort()[0]
+            : null;
         return {
           ...base,
           totalVotos: 0,
@@ -187,7 +193,7 @@ export async function resultados() {
             detalle: f.detalle,
             claveFila: f.claveFila,
             editado: f.editado,
-            ganador: max > 0 && f.valor === max,
+            ganador: max > 0 && f.valor === max && (primero === null || f.desempate === primero),
           })),
         };
       }
