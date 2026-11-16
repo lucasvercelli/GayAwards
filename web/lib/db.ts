@@ -207,6 +207,19 @@ async function preparar() {
 
   await cargarNombresIniciales();
   await cargarGala2025();
+  await crearPutomaniaco();
+}
+
+// Categoría automática que pidió Lucas el 15/11/2026: el que más PUTOM ganó en el año. Se crea una sola vez.
+async function crearPutomaniaco() {
+  const ya = await client.execute("SELECT valor FROM config WHERE clave = 'categoria_putomaniaco_v1'");
+  if (ya.rows.length) return;
+  const max = await client.execute("SELECT COALESCE(MAX(orden), 0) AS m FROM categorias");
+  await client.execute({
+    sql: "INSERT OR IGNORE INTO categorias (id, titulo, descripcion, emoji, orden, tipo, clave) VALUES (?, ?, ?, ?, ?, 'automatica', 'putoms')",
+    args: ["putomaniaco", "Putomaníaco", "El que más veces ganó el PUTOM del mes.", "🔁", Number(max.rows[0].m) + 1],
+  });
+  await client.execute("INSERT OR REPLACE INTO config (clave, valor) VALUES ('categoria_putomaniaco_v1', '1')");
 }
 
 // Los ganadores de la gala 2025 que pasó Lucas el 15/11/2026. Se cargan una sola vez; después se editan en Admin.
