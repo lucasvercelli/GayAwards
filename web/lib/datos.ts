@@ -83,10 +83,14 @@ export function nominadoPublico(n: FilaNominado) {
 }
 export type Nominado = ReturnType<typeof nominadoPublico>;
 
+/** Los ganadores mensuales de otros años (cargados para Putoms) no compiten en la gala de este año */
+const deEsteAnio = (n: { origen: string | null; mes: string | null }, anio = anioEdicion()) =>
+  n.origen !== "mensual" || !n.mes || n.mes.startsWith(`${anio}-`);
+
 export async function categoriasConNominados() {
   await dbLista();
   const cats = await db.select().from(categorias).orderBy(asc(categorias.orden), asc(categorias.titulo));
-  const noms = await db.select().from(nominados).orderBy(asc(nominados.mes), asc(nominados.id));
+  const noms = (await db.select().from(nominados).orderBy(asc(nominados.mes), asc(nominados.id))).filter((n) => deEsteAnio(n));
   return cats.map((c) => ({
     ...c,
     nominados: noms.filter((n) => n.categoriaId === c.id).map(nominadoPublico),
@@ -103,7 +107,9 @@ export async function votosDe(votanteId: string) {
 /** Guarda los votos de una persona. Valida que cada nominado sea de su categoría. */
 export async function guardarVotos(votante: { id: string; nombre: string }, elegidos: Record<string, number>) {
   await dbLista();
-  const noms = await db.select({ id: nominados.id, categoriaId: nominados.categoriaId }).from(nominados);
+  const noms = (
+    await db.select({ id: nominados.id, categoriaId: nominados.categoriaId, origen: nominados.origen, mes: nominados.mes }).from(nominados)
+  ).filter((n) => deEsteAnio(n));
   const categoriaDe = new Map(noms.map((n) => [n.id, n.categoriaId]));
   const deVotacion = new Set(
     (await db.select({ id: categorias.id, tipo: categorias.tipo }).from(categorias)).filter((c) => c.tipo === "votacion").map((c) => c.id)
@@ -186,7 +192,9 @@ export async function resultados() {
         };
       }
 
-      const total = conteo.filter((x) => x.categoriaId === c.id).reduce((a, x) => a + Number(x.n), 0);
+      // Solo cuentan los votos a nominados de este año
+      const ids = new Set(c.nominados.map((n) => n.id));
+      const total = conteo.filter((x) => x.categoriaId === c.id && ids.has(x.nominadoId)).reduce((a, x) => a + Number(x.n), 0);
       const filas = c.nominados
         .map((n) => {
           const v = Number(conteo.find((x) => x.nominadoId === n.id && x.categoriaId === c.id)?.n ?? 0);
