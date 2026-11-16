@@ -15,7 +15,7 @@ const Trofeo3D = dynamic(() => import("@/components/Trofeo3D").then((m) => m.Tro
 });
 
 type Premio = { categoriaId: string; titulo: string; ganadores: { id: number; nombre: string; frase: string | null }[] };
-type Datos = { anio: number; anios: number[]; publicados: boolean; premios: Premio[] };
+type Datos = { anio: number; actual: number; anios: number[]; publicados: boolean; premios: Premio[] };
 type Item = {
   clave: string;
   categoriaId: string;
@@ -84,7 +84,7 @@ function SalonDeLaFama() {
       >
         {d.anios.map((a) => (
           <option key={a} value={a}>
-            {a}
+            {a === d.actual && !d.publicados ? `${a} (provisorio)` : a}
           </option>
         ))}
       </select>
@@ -94,8 +94,12 @@ function SalonDeLaFama() {
       <div className="pt-10 space-y-4">
         {selector}
         <Aviso
-          titulo={d.publicados ? "Sin ganadores" : "Todavía no"}
-          texto={d.publicados ? "Todavía no hay ganadores para mostrar." : "Los ganadores de este año se ven después de la gala."}
+          titulo={d.anio === d.actual && !d.publicados ? "Todavía no" : "Sin ganadores"}
+          texto={
+            d.anio === d.actual && !d.publicados
+              ? "Los ganadores de este año se ven después de la gala."
+              : "Todavía no hay ganadores para mostrar."
+          }
         />
       </div>
     );
@@ -117,9 +121,10 @@ ${entradas.map((x) => `<img src="${urlDiploma(x)}" alt="Diploma de ${x.nombre}">
 
   return (
     <div className="pt-8 sm:pt-12">
-      {!d.publicados && esAdmin && (
+      {d.anio === d.actual && !d.publicados && esAdmin && (
         <p className="mb-6 rounded-xl border border-oro/40 bg-oro/10 px-4 py-3 text-sm text-oro">
-          Vista de admin: el resto lo ve cuando publiquen los resultados.
+          {d.anio} todavía no terminó: así quedaría si la gala fuera hoy (votos hasta ahora, premios automáticos con los
+          datos de hoy y lo que marcaron en jurado). Solo lo ven ustedes; el resto lo ve cuando publiquen los resultados.
         </p>
       )}
       <div className="flex flex-wrap items-end gap-4">

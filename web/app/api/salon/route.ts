@@ -16,10 +16,14 @@ export async function GET(req: NextRequest) {
   const publicados = (await leerConfig()).resultadosPublicos;
   const verActual = publicados || u.esAdmin;
   const anios = [...new Set([...(verActual ? [actual] : []), ...(await aniosDelArchivo())])].sort((a, b) => b - a);
-  const pedido = Number(req.nextUrl.searchParams.get("anio")) || anios[0] || actual;
+  // Antes de la gala se abre en el último año terminado; el de este año es una vista previa para admins
+  const archivados = anios.filter((x) => x !== actual);
+  const porDefecto = publicados ? actual : archivados[0] ?? actual;
+  const pedido = Number(req.nextUrl.searchParams.get("anio")) || porDefecto;
   if (pedido === actual && !verActual) {
-    return json({ anio: pedido, anios, publicados, premios: [] });
+    return json({ anio: pedido, actual, anios, publicados, premios: [] });
   }
   const gala = await premiosDeLaGala(pedido);
-  return json({ anio: pedido, anios, publicados: pedido === actual ? publicados : true, premios: gala?.premios ?? [] });
+  // publicados: si ya se publicaron los de este año (los anteriores siempre se ven)
+  return json({ anio: pedido, actual, anios, publicados, premios: gala?.premios ?? [] });
 }
