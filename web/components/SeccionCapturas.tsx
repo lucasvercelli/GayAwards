@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pedir } from "@/lib/cliente";
+import { Captura } from "@/components/Captura";
 import type { CapturaBot } from "@/app/api/admin/capturas/route";
 
 // Admin → Capturas: todas las fotos del canal del año. Se marca a mano cuáles no cuentan (fotos IA del
@@ -141,7 +142,7 @@ export function SeccionCapturas({ categorias, accion }: { categorias: Categoria[
         </label>
       </div>
       <p className="text-lila mt-1 max-w-2xl">
-        Todas las fotos del canal. Tocá <strong className="text-crema">No cuenta</strong> en las que no son capturas (por
+        Todas las fotos del canal. Tocá <strong className="text-crema">Sacarla</strong> en las que no son capturas (por
         ejemplo, la foto del ganador hecha con IA). Las imágenes de ChatGPT y las del mensaje de felicitaciones ya
         quedan afuera solas. Los números de Fotógrafos se actualizan en el próximo cálculo (todos los días a las 5:00, o
         con <strong className="text-crema">Recalcular</strong>).
@@ -217,26 +218,20 @@ export function SeccionCapturas({ categorias, accion }: { categorias: Categoria[
                     key={c.message_id}
                     className={`rounded-2xl overflow-hidden bg-terciopelo flex flex-col ${c.cuenta ? "" : "ring-2 ring-oro/60"}`}
                   >
-                    <a
-                      href={`/api/admin/capturas/imagen?c=${c.canal_id}&m=${c.message_id}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="relative block aspect-square bg-noche"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
+                    <div className="relative">
+                      {/* Captura: marco cuadrado fijo (antes cada foto estiraba la tarjeta a su alto) */}
+                      <Captura
                         src={`/api/admin/capturas/imagen?c=${c.canal_id}&m=${c.message_id}`}
                         alt={`Foto de ${c.autor}`}
-                        loading="lazy"
-                        className={`w-full h-full object-cover ${c.cuenta ? "" : "opacity-50"}`}
-                        onError={(e) => ((e.target as HTMLImageElement).style.visibility = "hidden")}
+                        ampliable
+                        className={`w-full aspect-square ${c.cuenta ? "" : "opacity-60"}`}
                       />
                       {c.fotos > 1 && (
                         <span className="absolute top-2 right-2 bg-noche/80 text-crema text-xs font-bold rounded-full px-2 py-0.5">
                           {c.fotos} fotos
                         </span>
                       )}
-                    </a>
+                    </div>
                     <div className="p-3 flex flex-col gap-2 flex-1 text-sm">
                       <p>
                         <span className="font-bold">{c.autor}</span>{" "}
@@ -258,7 +253,7 @@ export function SeccionCapturas({ categorias, accion }: { categorias: Categoria[
                           disabled={enviando === c.message_id}
                           onClick={() => marcar(c.message_id, c.cuenta ? "ia" : "captura")}
                         >
-                          {c.cuenta ? "No cuenta" : "Sí cuenta"}
+                          {c.cuenta ? "Sacarla" : "Que cuente"}
                         </button>
                         {c.aMano && (
                           <button className="text-xs underline text-lila hover:text-crema" onClick={() => marcar(c.message_id, null)}>

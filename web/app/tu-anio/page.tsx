@@ -181,7 +181,8 @@ function armar(d: Required<Datos>): Historia[] {
     });
   }
 
-  if (p.quien_mas) {
+  // Con una sola vez no es "fan número uno": esa historia se saltea
+  if (p.quien_mas && p.quien_mas.cantidad >= 2) {
     h.push({
       clave: "fan",
       color: 2,
@@ -399,7 +400,7 @@ function Resumen({
   const filas: [string, string][] = [];
   if (p.anotado) filas.push(["Te anotaron", `${p.anotado} ${p.anotado === 1 ? "vez" : "veces"}`]);
   if (p.anoto) filas.push(["Anotaste", `${p.anoto} ${p.anoto === 1 ? "frase" : "frases"}`]);
-  if (p.quien_mas) filas.push(["Tu fan", p.quien_mas.nombre]);
+  if (p.quien_mas && p.quien_mas.cantidad >= 2) filas.push(["Tu fan", p.quien_mas.nombre]);
   if (p.a_quien_mas) filas.push(["Tu víctima", p.a_quien_mas.nombre]);
   if (p.racha >= 2) filas.push(["Mejor racha", `${p.racha} seguidas`]);
   if (p.finalista) filas.push(["En la encuesta", `${p.finalista} ${p.finalista === 1 ? "vez" : "veces"}`]);

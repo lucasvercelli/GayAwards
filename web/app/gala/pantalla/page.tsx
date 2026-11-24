@@ -834,10 +834,13 @@ function Resultados({ cat, claro }: { cat: CategoriaResultado; claro: string }) 
       <ul className="space-y-[2.6vh]">
         {filas.map((f, k) => (
           <li key={f.id} className="entra" style={{ animationDelay: `${0.2 + k * 0.15}s` }}>
-            <div className="flex justify-between items-baseline gap-[2vw] mb-[1vh]">
-              <span className={`text-[3.4vh] font-extrabold truncate ${f.ganador ? "text-oro" : "text-crema"}`}>
+            <div className="flex justify-between items-center gap-[2vw] mb-[1vh]">
+              {/* Con miniatura o frase: hay varias capturas o frases de la misma persona */}
+              {f.imagen && <Captura src={f.imagen} alt="" className="w-[9vh] h-[6vh] rounded-[1vh] shrink-0" />}
+              <span className={`text-[3.4vh] font-extrabold truncate min-w-0 mr-auto ${f.ganador ? "text-oro" : "text-crema"}`}>
                 {f.ganador && "👑 "}
                 {f.nombre}
+                {esFrase(f) && <span className="font-semibold text-crema/75">: {fraseEnUnaLinea(f.descripcion)}</span>}
               </span>
               <span className="text-[2.8vh] text-lila shrink-0">
                 {cat.tipo === "automatica" ? f.detalle : `${f.votos} (${f.porcentaje}%)`}

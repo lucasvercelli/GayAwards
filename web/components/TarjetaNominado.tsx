@@ -11,12 +11,14 @@ export function TarjetaNominado({
   elegido,
   onElegir,
   retraso,
+  onAmpliar,
 }: {
   n: Nominado;
   color: string;
   elegido?: boolean;
   onElegir?: (e: React.MouseEvent) => void;
   retraso?: number;
+  onAmpliar?: () => void;
 }) {
   const esFrase = n.origen === "mensual" || (n.descripcion.length > 60 && !n.imagen);
   // Es un div con rol de botón porque adentro puede haber un link a Discord
@@ -53,7 +55,7 @@ export function TarjetaNominado({
 
       {n.imagen && (
         // Marco fijo: todas las capturas del mismo tamaño, sin importar su resolución
-        <Captura src={n.imagen} alt={`Captura nominada: ${n.nombre}`} ampliable className="w-full aspect-[4/3] rounded-xl" />
+        <Captura src={n.imagen} alt={`Captura nominada: ${n.nombre}`} ampliable onAmpliar={onAmpliar} className="w-full aspect-[4/3] rounded-xl" />
       )}
 
       {esFrase ? (

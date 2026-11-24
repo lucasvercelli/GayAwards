@@ -13,11 +13,14 @@ export function Captura({
   alt,
   className = "",
   ampliable = false,
+  onAmpliar,
 }: {
   src: string;
   alt: string;
   className?: string;
   ampliable?: boolean;
+  /** Si se pasa, el botón de agrandar llama a esto (un visor de afuera) en vez de abrir el propio */
+  onAmpliar?: () => void;
 }) {
   const [grande, setGrande] = useState(false);
   const [rota, setRota] = useState(false);
@@ -25,8 +28,9 @@ export function Captura({
   useEffect(() => {
     if (!grande) return;
     const cerrar = (e: KeyboardEvent) => e.key === "Escape" && setGrande(false);
-    window.addEventListener("keydown", cerrar);
-    return () => window.removeEventListener("keydown", cerrar);
+    // En captura: si el foco quedó en un botón que frena el evento, igual llega
+    window.addEventListener("keydown", cerrar, true);
+    return () => window.removeEventListener("keydown", cerrar, true);
   }, [grande]);
 
   if (rota) return null;
@@ -45,9 +49,11 @@ export function Captura({
             title="Ver en grande"
             onClick={(e) => {
               e.stopPropagation();
-              setGrande(true);
+              if (onAmpliar) onAmpliar();
+              else setGrande(true);
             }}
-            onKeyDown={(e) => e.stopPropagation()}
+            // Enter/espacio sobre el botón no tienen que votar la tarjeta de abajo
+            onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && e.stopPropagation()}
             className="absolute bottom-2 right-2 w-9 h-9 rounded-full bg-noche/80 text-crema grid place-items-center hover:bg-noche"
           >
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>

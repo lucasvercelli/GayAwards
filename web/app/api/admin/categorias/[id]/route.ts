@@ -23,7 +23,7 @@ export async function PATCH(req: Request, ctx: RouteContext<"/api/admin/categori
   if (typeof b.orden === "number") cambios.orden = b.orden;
   if (b.tipo !== undefined) {
     if (!["votacion", "jurado", "automatica"].includes(b.tipo)) return error("Tipo de categoría desconocido.");
-    if (id === CATEGORIA_MENSUAL && b.tipo !== "votacion") return error("Puto de Oro se vota: ahí caen los ganadores de cada mes.");
+    if (id === CATEGORIA_MENSUAL && b.tipo !== "votacion") return error("Esta categoría se vota: ahí caen los ganadores de cada mes.");
     cambios.tipo = b.tipo;
   }
   if (b.clave !== undefined) {
@@ -41,7 +41,7 @@ export async function DELETE(_req: Request, ctx: RouteContext<"/api/admin/catego
   const a = await soloAdmin();
   if (a.error) return a.error;
   const { id } = await ctx.params;
-  if (id === CATEGORIA_MENSUAL) return error("Puto de Oro no se puede borrar: ahí caen los ganadores de cada mes.");
+  if (id === CATEGORIA_MENSUAL) return error("Esta categoría no se puede borrar: ahí caen los ganadores de cada mes. Si querés, cambiale el nombre.");
   await dbLista();
   await db.delete(votos).where(eq(votos.categoriaId, id));
   await db.delete(nominados).where(eq(nominados.categoriaId, id));

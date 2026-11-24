@@ -1,3 +1,4 @@
+import { nombrePremioMensual } from "@/lib/datos";
 import { and, eq } from "drizzle-orm";
 import { db, dbLista, CATEGORIA_MENSUAL } from "@/lib/db";
 import { categorias, nominados } from "@/lib/schema";
@@ -64,5 +65,5 @@ export async function POST(req: Request) {
     }
     guardados++;
   }
-  return json({ ok: true, guardados, mensaje: `Ganadores de ${mesNombre} cargados en Puto de Oro.` });
+  return json({ ok: true, guardados, mensaje: `Ganadores de ${mesNombre} cargados en ${await nombrePremioMensual()}.` });
 }

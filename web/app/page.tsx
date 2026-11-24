@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Cargando, Marco } from "@/components/Marco";
 import { Entrada } from "@/components/Entrada";
 import { TarjetaNominado } from "@/components/TarjetaNominado";
+import { Captura } from "@/components/Captura";
+import { Visor } from "@/components/Visor";
 import { Aviso } from "@/components/Aviso";
 import { CuentaRegresiva } from "@/components/CuentaRegresiva";
 import type { CategoriaConNominados } from "@/lib/datos";
@@ -41,7 +43,8 @@ function Votacion() {
   const [error, setError] = useState<string | null>(null);
   const [paso, setPaso] = useState<Paso>("inicio");
   const [elegidos, setElegidos] = useState<Record<string, number>>({});
-  const [enviando, setEnviando] = useState(false);
+  // Cada toque se guarda solo: así no se pierde nada si cierran la página antes de terminar
+  const [guardado, setGuardado] = useState<"guardando" | "ok" | null>(null);
 
   const cargar = useCallback(async () => {
     try {
@@ -54,7 +57,8 @@ function Votacion() {
   }, []);
 
   useEffect(() => {
-    cargar();
+    const t = setTimeout(cargar, 0);
+    return () => clearTimeout(t);
   }, [cargar]);
 
   // Volver arriba al cambiar de pantalla
@@ -94,18 +98,26 @@ function Votacion() {
     return <Aviso titulo="Todavía no hay nominados" texto="Los admins tienen que cargar las categorías desde el panel." />;
   }
 
-  const enviar = async () => {
-    setEnviando(true);
-    setError(null);
+  const votar = async (categoriaId: string, id: number, e?: React.MouseEvent) => {
+    const antes = elegidos;
+    const sacar = elegidos[categoriaId] === id;
+    const nuevos = { ...elegidos };
+    if (sacar) delete nuevos[categoriaId];
+    else {
+      nuevos[categoriaId] = id;
+      if (e) confetiEn(e.clientX, e.clientY);
+    }
+    setElegidos(nuevos);
+    setGuardado("guardando");
     try {
-      await pedir("/api/votos", { method: "POST", body: JSON.stringify({ votos: elegidos }) });
-      setEstado({ ...estado, misVotos: elegidos });
-      setPaso("listo");
-      confetiGanador();
+      if (sacar) await pedir("/api/votos", { method: "DELETE", body: JSON.stringify({ categoriaId }) });
+      else await pedir("/api/votos", { method: "POST", body: JSON.stringify({ votos: { [categoriaId]: id } }) });
+      setEstado((x) => (x ? { ...x, misVotos: nuevos } : x));
+      setGuardado("ok");
     } catch (err) {
-      alert((err as Error).message);
-    } finally {
-      setEnviando(false);
+      setElegidos(antes);
+      setGuardado(null);
+      alert(`No se pudo guardar el voto: ${(err as Error).message}`);
     }
   };
 
@@ -121,7 +133,7 @@ function Votacion() {
       {paso === "inicio" && (
         <section className="pt-10 sm:pt-16">
           <h1 className="disco text-[clamp(3rem,9vw,6rem)] max-w-3xl leading-[1.02]">
-            <TituloAnimado texto="Llegó la hora de votar" />
+            <TituloAnimado texto={yaVoto && Object.keys(estado.misVotos).length >= cats.length ? "Ya votaste todo" : "Llegó la hora de votar"} />
           </h1>
           <p className="mt-6 text-xl max-w-2xl text-crema/85 aparecer" style={{ animationDelay: "0.5s" }}>
             Son {cats.length} categorías. Elegí uno por categoría; podés saltear las que quieras y cambiar tus votos
@@ -134,8 +146,8 @@ function Votacion() {
           )}
           {yaVoto && (
             <p className="mt-4 text-oro font-semibold aparecer" style={{ animationDelay: "0.65s" }}>
-              Ya votaste en {Object.keys(estado.misVotos).length} de {cats.length}. Si entrás, arrancás con tus votos
-              anteriores.
+              Ya votaste en {Object.keys(estado.misVotos).length} de {cats.length}. Están guardados; tocá una categoría
+              para cambiarla o completar las que faltan.
             </p>
           )}
           <div className="mt-10 flex flex-wrap gap-3 aparecer" style={{ animationDelay: "0.7s" }}>
@@ -144,18 +156,25 @@ function Votacion() {
             </button>
           </div>
           <ul className="mt-14 grid sm:grid-cols-2 gap-x-10 gap-y-2 max-w-3xl">
-            {cats.map((c, i) => (
-              <li
-                key={c.id}
-                className="fila-cat aparecer flex items-center gap-3 text-lg rounded-xl px-2 py-1.5 -mx-2"
-                style={{ animationDelay: `${0.8 + i * 0.07}s`, ["--c" as string]: COLORES_ORGULLO[i % 6] }}
-              >
-                <span className="w-3 h-8 rounded-full" style={{ background: COLORES_ORGULLO[i % 6] }} aria-hidden />
-                <span aria-hidden className="emoji-baila inline-block">{c.emoji}</span>
-                <span>{c.titulo}</span>
-                <span className="text-lila text-sm ml-auto">{c.nominados.length} {c.nominados.length === 1 ? "nominado" : "nominados"}</span>
-              </li>
-            ))}
+            {cats.map((c, i) => {
+              const hecho = Boolean(estado.misVotos[c.id]);
+              return (
+                <li key={c.id} className="aparecer" style={{ animationDelay: `${0.8 + i * 0.07}s` }}>
+                  <button
+                    onClick={() => setPaso(i)}
+                    className="fila-cat w-full text-left flex items-center gap-3 text-lg rounded-xl px-2 py-1.5 -mx-2"
+                    style={{ ["--c" as string]: COLORES_ORGULLO[i % 6] }}
+                  >
+                    <span className="w-3 h-8 rounded-full shrink-0" style={{ background: COLORES_ORGULLO[i % 6] }} aria-hidden />
+                    <span aria-hidden className="emoji-baila inline-block">{c.emoji}</span>
+                    <span className="min-w-0">{c.titulo}</span>
+                    <span className={`text-sm ml-auto shrink-0 ${hecho ? "text-[var(--franja-3)] font-semibold" : yaVoto ? "text-oro" : "text-lila"}`}>
+                      {hecho ? "✓ votada" : yaVoto ? "falta" : `${c.nominados.length} ${c.nominados.length === 1 ? "nominado" : "nominados"}`}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
           <CintaPutoms />
         </section>
@@ -167,17 +186,7 @@ function Votacion() {
           cat={cats[paso]}
           indice={paso}
           elegido={elegidos[cats[paso].id]}
-          onElegir={(id, e) => {
-            const actual = elegidos[cats[paso].id];
-            if (actual === id) {
-              const { [cats[paso].id]: _, ...resto } = elegidos;
-              void _;
-              setElegidos(resto);
-            } else {
-              setElegidos({ ...elegidos, [cats[paso].id]: id });
-              confetiEn(e.clientX, e.clientY);
-            }
-          }}
+          onElegir={(id, e) => void votar(cats[paso].id, id, e)}
         />
       )}
 
@@ -187,7 +196,11 @@ function Votacion() {
             Atrás
           </button>
           <span className="text-lila text-sm hidden sm:inline">
-            {elegidos[cats[paso].id] ? "Elegido. Tocalo de nuevo para sacarlo." : "Tocá una opción para votarla."}
+            {guardado === "guardando"
+              ? "Guardando…"
+              : elegidos[cats[paso].id]
+                ? "Guardado ✓ Tocalo de nuevo para sacarlo."
+                : "Tocá una opción para votarla. Se guarda sola."}
           </span>
           <button
             className="btn btn-chicle ml-auto"
@@ -202,7 +215,8 @@ function Votacion() {
         <section className="pt-8 aparecer">
           <h2 className="disco text-5xl sm:text-6xl holo">Tu boleta</h2>
           <p className="mt-3 text-lila text-lg">
-            Votaste en {votados} de {cats.length}. Revisala y mandala.
+            Votaste en {votados} de {cats.length}. Ya está todo guardado; podés cambiar lo que quieras hasta que se cierre
+            la votación.
           </p>
           <ol className="mt-8 divide-y divide-lila/15 border-y border-lila/15">
             {cats.map((c, i) => {
@@ -213,9 +227,15 @@ function Votacion() {
                   <div className="min-w-0 flex-1">
                     <p className="text-sm text-lila">{c.titulo}</p>
                     {n ? (
-                      <p className="text-xl font-bold truncate" style={{ color: FRANJA_CLARA[i % 6] }}>
-                        {n.origen === "mensual" ? `${n.nombre}: ${fraseEnUnaLinea(n.descripcion)}` : n.nombre}
-                      </p>
+                      <div className="flex items-center gap-3 mt-1">
+                        {n.imagen && (
+                          // Con la miniatura se sabe cuál captura es (hay varias de la misma persona)
+                          <Captura src={n.imagen} alt="" className="w-20 h-14 rounded-lg shrink-0" />
+                        )}
+                        <p className="text-xl font-bold truncate min-w-0" style={{ color: FRANJA_CLARA[i % 6] }}>
+                          {n.origen === "mensual" ? `${n.nombre}: ${fraseEnUnaLinea(n.descripcion)}` : n.nombre}
+                        </p>
+                      </div>
                     ) : (
                       <p className="text-xl text-crema/50">Sin voto</p>
                     )}
@@ -231,8 +251,14 @@ function Votacion() {
             <button className="btn btn-fantasma" onClick={() => setPaso(cats.length - 1)}>
               Atrás
             </button>
-            <button className="btn btn-chicle text-lg" disabled={enviando || votados === 0} onClick={enviar}>
-              {enviando ? "Mandando…" : "Mandar mis votos"}
+            <button
+              className="btn btn-chicle text-lg"
+              onClick={() => {
+                setPaso("listo");
+                confetiGanador();
+              }}
+            >
+              Listo
             </button>
           </div>
         </section>
@@ -241,9 +267,11 @@ function Votacion() {
       {paso === "listo" && (
         <section className="pt-16 text-center aparecer">
           <p className="text-7xl mb-6" aria-hidden>💅</p>
-          <h2 className="disco text-5xl sm:text-7xl holo">Votos mandados</h2>
+          <h2 className="disco text-5xl sm:text-7xl holo">{votados ? "Votos guardados" : "Sin votos"}</h2>
           <p className="mt-6 text-xl text-crema/85 max-w-xl mx-auto">
-            Quedaron guardados. Si te arrepentís, podés cambiarlos hasta que se cierre la votación.
+            {votados
+              ? `Votaste en ${votados} de ${cats.length}. Si te arrepentís, podés cambiarlos hasta que se cierre la votación.`
+              : "No votaste en ninguna categoría. Podés volver cuando quieras mientras esté abierta."}
           </p>
           <div className="mt-10 flex flex-wrap justify-center gap-3">
             <button className="btn btn-fantasma" onClick={() => setPaso(0)}>
@@ -308,6 +336,10 @@ function Categoria({
 }) {
   const color = FRANJA_CLARA[indice % 6];
   const muchas = cat.nominados.length > 4;
+  // Visor para pasar las capturas en grande una atrás de otra
+  const fotos = cat.nominados.filter((n) => n.imagen).map((n) => ({ id: n.id, src: n.imagen as string, nombre: n.nombre }));
+  const [visor, setVisor] = useState<number | null>(null);
+  const cerrarVisor = useCallback(() => setVisor(null), []);
   return (
     <section className="aparecer">
       <p className="text-lila font-semibold">
@@ -329,9 +361,13 @@ function Categoria({
             color={color}
             elegido={elegido === n.id}
             onElegir={(e) => onElegir(n.id, e)}
+            onAmpliar={n.imagen ? () => setVisor(fotos.findIndex((f) => f.id === n.id)) : undefined}
           />
         ))}
       </div>
+      {visor !== null && fotos.length > 0 && (
+        <Visor fotos={fotos} indice={visor} elegido={elegido} onCambiar={setVisor} onCerrar={cerrarVisor} onVotar={onElegir} />
+      )}
     </section>
   );
 }

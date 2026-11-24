@@ -11,6 +11,7 @@ import { fraseEnUnaLinea } from "@/lib/frase";
 
 type Fila = { usuario: string; cantidad: number };
 type Datos = {
+  premio?: string;
   anio: number;
   anios: number[];
   actualizado: string | null;
@@ -121,8 +122,8 @@ function Tablero() {
               colorBase={0}
             />
             <Ranking
-              titulo="Los que más anotan"
-              explicacion="Mensajes que mandó cada uno al canal. Candidatos a Escritor del Año."
+              titulo="Los que más escriben"
+              explicacion="Mensajes que mandó cada uno al canal (frases, charla y capturas)."
               filas={d.mensajes}
               unidad={["mensaje", "mensajes"]}
               colorBase={3}
@@ -134,7 +135,7 @@ function Tablero() {
               unidad={["imagen", "imágenes"]}
               colorBase={4}
             />
-            <Meses ganadores={d.ganadores} />
+            <Meses ganadores={d.ganadores} premio={d.premio} />
           </div>
         </>
       )}
@@ -202,14 +203,14 @@ function Ranking({
   );
 }
 
-function Meses({ ganadores }: { ganadores: Nominado[] }) {
+function Meses({ ganadores, premio }: { ganadores: Nominado[]; premio?: string }) {
   if (!ganadores.length) return null;
   return (
     <div>
       <h2 className="text-2xl font-extrabold" style={{ color: FRANJA_CLARA[1] }}>
         Ganadoras de cada mes
       </h2>
-      <p className="text-lila mt-1">Las que ganaron la encuesta de Discord. Todas compiten por el Puto de Oro.</p>
+      <p className="text-lila mt-1">Las que ganaron la encuesta de Discord. Todas compiten por {premio ?? "el premio del año"}.</p>
       <ol className="mt-6 relative border-l-2 border-lila/20 ml-2 space-y-6">
         {ganadores.map((g, i) => (
           <li key={g.id} className="pl-6 relative">

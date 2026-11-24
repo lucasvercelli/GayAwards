@@ -1,5 +1,5 @@
 import { and, asc, eq, sql } from "drizzle-orm";
-import { db, dbLista } from "./db";
+import { CATEGORIA_MENSUAL, db, dbLista } from "./db";
 import { categorias, config, estadisticas, nominados, votos } from "./schema";
 import { anioEdicion, filasAutomaticas } from "./premios";
 import { fraseEnUnaLinea } from "./frase";
@@ -140,6 +140,18 @@ export async function guardarVotos(votante: { id: string; nombre: string }, eleg
     guardados++;
   }
   return guardados;
+}
+
+/** Cómo se llama hoy la categoría donde caen los ganadores de cada mes (antes "Puto de Oro", ahora "GOTY") */
+export async function nombrePremioMensual() {
+  await dbLista();
+  const [c] = await db.select({ titulo: categorias.titulo }).from(categorias).where(eq(categorias.id, CATEGORIA_MENSUAL));
+  return c?.titulo ?? "Puto de Oro";
+}
+
+export async function borrarVoto(votanteId: string, categoriaId: string) {
+  await dbLista();
+  await db.delete(votos).where(and(eq(votos.votanteId, votanteId), eq(votos.categoriaId, categoriaId)));
 }
 
 /** Ganador elegido a mano en cada categoría empatada: categoriaId → id del nominado (o claveFila si es automática) */

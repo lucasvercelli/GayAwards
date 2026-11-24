@@ -8,6 +8,7 @@ import { Aviso } from "@/components/Aviso";
 import { COLORES_ORGULLO, FRANJA_CLARA, confetiGanador, pedir } from "@/lib/cliente";
 import type { Nominado } from "@/lib/datos";
 import { Frase } from "@/components/Frase";
+import { Captura } from "@/components/Captura";
 import { esFraseNominado, fraseEnUnaLinea } from "@/lib/frase";
 
 type Fila = Nominado & { votos: number; porcentaje: number; ganador: boolean; detalle?: string };
@@ -109,7 +110,7 @@ function Escenario() {
           {i + 1} de {cats.length}
         </span>
         <button className="btn btn-chicle ml-auto" disabled={i === cats.length - 1} onClick={() => setI(i + 1)}>
-          Siguiente<span className="hidden sm:inline">&nbsp;categoría</span>
+          <span>Siguiente<span className="hidden sm:inline"> categoría</span></span>
         </button>
       </div>
       {r.votantes !== undefined && (
@@ -192,7 +193,16 @@ function Revelacion({
               <>
                 {ganadores.map((g) => (
                   <div key={g.id} className="mb-3">
-                    <p className="text-6xl mb-3" aria-hidden>{ganadores.length > 1 ? "🤝" : "👑"}</p>
+                    {g.imagen ? (
+                      <Captura
+                        src={g.imagen}
+                        alt={`Captura ganadora de ${g.nombre}`}
+                        ampliable
+                        className="mx-auto mb-4 w-full max-w-md aspect-[4/3] rounded-2xl ring-4 ring-oro/70"
+                      />
+                    ) : (
+                      <p className="text-6xl mb-3" aria-hidden>{ganadores.length > 1 ? "🤝" : "👑"}</p>
+                    )}
                     <p className="disco holo text-4xl sm:text-6xl">{g.nombre}</p>
                     {esFraseNominado(g) ? (
                       <p className="mt-3 text-2xl text-crema"><Frase texto={g.descripcion} /></p>
@@ -219,8 +229,9 @@ function Revelacion({
         <ul className="mt-8 space-y-3">
           {cat.resultados.map((f, k) => (
             <li key={f.id}>
-              <div className="flex justify-between gap-4 text-sm mb-1">
-                <span className={`truncate ${f.ganador ? "text-oro font-bold" : "text-crema/85"}`}>{etiqueta(f)}</span>
+              <div className="flex justify-between items-center gap-4 text-sm mb-1">
+                {f.imagen && <Captura src={f.imagen} alt="" className="w-12 h-9 rounded shrink-0" />}
+                <span className={`truncate mr-auto ${f.ganador ? "text-oro font-bold" : "text-crema/85"}`}>{etiqueta(f)}</span>
                 <span className="text-lila shrink-0">
                   {cat.tipo === "automatica" ? f.detalle : `${f.votos} (${f.porcentaje}%)`}
                 </span>

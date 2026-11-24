@@ -208,6 +208,7 @@ async function preparar() {
   await cargarNombresIniciales();
   await cargarGala2025();
   await crearPutomaniaco();
+  await correccionesNoviembre();
 }
 
 // Categoría automática que pidió Lucas el 15/11/2026: el que más PUTOM ganó en el año. Se crea una sola vez.
@@ -277,6 +278,26 @@ async function cargarNombresIniciales() {
     }
   }
   await client.execute("INSERT OR REPLACE INTO config (clave, valor) VALUES ('apodos_v1', '1')");
+}
+
+/**
+ * Una sola vez (pedido de Lucas, 24/11/2026): nombres que faltaban ("Zemixs" es Ignacio, MatiBar y Choiwee son
+ * la misma persona) y las parejas de Dúo Gay escritas todas igual ("Facu y Maxi" → "Facu & Maxi").
+ */
+async function correccionesNoviembre() {
+  const ya = await client.execute("SELECT valor FROM config WHERE clave = 'correcciones_nov_v1'");
+  if (ya.rows.length) return;
+  for (const [clave, nombre] of [
+    ["zemixs", "Ignacio"],
+    ["matibar", "Choiwee"],
+  ]) {
+    await client.execute({ sql: "INSERT OR IGNORE INTO apodos (clave, nombre) VALUES (?, ?)", args: [clave, nombre] });
+  }
+  await client.execute(
+    `UPDATE nominados SET nombre = replace(nombre, ' y ', ' & ')
+     WHERE nombre LIKE '% y %' AND categoria_id IN (SELECT id FROM categorias WHERE lower(titulo) LIKE '%dúo%' OR lower(titulo) LIKE '%duo%')`
+  );
+  await client.execute("INSERT OR REPLACE INTO config (clave, valor) VALUES ('correcciones_nov_v1', '1')");
 }
 
 /** Llamar antes de usar la base. Crea las tablas la primera vez. */

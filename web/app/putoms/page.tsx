@@ -9,7 +9,7 @@ import { partesFrase } from "@/lib/frase";
 import { COLORES_ORGULLO, FRANJA_CLARA, pedir } from "@/lib/cliente";
 
 type Ganador = { id: number; nombre: string; descripcion: string; mes: string | null; discordUrl: string | null };
-type Datos = { anio: number; anios: number[]; ganadores: Ganador[] };
+type Datos = { anio: number; anios: number[]; ganadores: Ganador[]; premio?: string };
 
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 
@@ -27,6 +27,9 @@ export default function Putoms() {
 function Calendario() {
   const { data: sesion } = useSession();
   const esAdmin = Boolean(sesion?.user?.esAdmin);
+  // Los botones de editar no ensucian las tarjetas: aparecen solo con "Editar" prendido
+  const [editando, setEditando] = useState(false);
+  const editar = esAdmin && editando;
   const [anio, setAnio] = useState(new Date().getFullYear());
   const [d, setD] = useState<Datos | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -58,10 +61,19 @@ function Calendario() {
         <div className="mr-auto">
           <h1 className="disco holo text-[clamp(4rem,12vw,8rem)]">Putoms</h1>
           <p className="mt-3 text-xl text-crema/85 max-w-xl">
-            Una frase por mes. Todas van por el Puto de Oro.
+            Una frase por mes. Todas van por {d?.premio ?? "el premio del año"}.
           </p>
         </div>
         <div className="flex items-center gap-4">
+          {esAdmin && (
+            <button
+              onClick={() => setEditando((v) => !v)}
+              aria-pressed={editando}
+              className={`rounded-full px-4 py-2 text-sm font-semibold border ${editando ? "bg-oro text-noche border-oro" : "border-lila/30 text-lila hover:text-crema"}`}
+            >
+              {editando ? "Listo" : "Editar"}
+            </button>
+          )}
           <p className="text-lila">
             <span className="text-4xl font-extrabold text-crema tabular-nums">{mesesConGanador.size}</span> de 12
           </p>
@@ -125,10 +137,10 @@ function Calendario() {
                           <TextoMes texto={g.descripcion} claro={claro} />
                         </blockquote>
                         {varias && <Firma g={g} claro={claro} />}
-                        {esAdmin && <EditarGanadora g={g} onListo={recargar} />}
+                        {editar && <EditarGanadora g={g} onListo={recargar} />}
                       </figure>
                     ))}
-                    {esAdmin && <AgregarGanadora mes={clave} otra onListo={recargar} />}
+                    {editar && <AgregarGanadora mes={clave} otra onListo={recargar} />}
                   </div>
 
                   {varias ? (
@@ -160,7 +172,7 @@ function Calendario() {
                   <span className="w-2.5 h-2.5 rounded-full bg-chicle animate-pulse shrink-0" aria-hidden />
                   Se está anotando. Se vota el 1 de {siguiente}.
                 </p>
-                {esAdmin && <AgregarGanadora mes={clave} onListo={recargar} />}
+                {editar && <AgregarGanadora mes={clave} onListo={recargar} />}
               </li>
             );
           }
@@ -178,7 +190,7 @@ function Calendario() {
                 </span>
               </header>
               <p className="text-sm sm:text-base text-lila/60">{esFuturo ? "Todavía no pasó." : "Sin ganadora."}</p>
-              {esAdmin && !esFuturo && <AgregarGanadora mes={clave} onListo={recargar} />}
+              {editar && !esFuturo && <AgregarGanadora mes={clave} onListo={recargar} />}
             </li>
           );
         })}

@@ -10,6 +10,7 @@ import type { CategoriaConNominados, CategoriaResultado, Nominado } from "@/lib/
 import { fraseEnUnaLinea } from "@/lib/frase";
 import { PanelBot } from "@/components/PanelBot";
 import { SeccionCapturas } from "@/components/SeccionCapturas";
+import { Captura } from "@/components/Captura";
 
 type Panel = {
   config: {
@@ -44,6 +45,15 @@ type Correcciones = {
   correcciones: { messageId: string; acusadoId: string | null; acusadoNombre: string | null; texto: string | null; url: string | null }[];
   personas: Persona[];
 };
+
+const PESTANAS = [
+  ["inicio", "Antes de la gala"],
+  ["categorias", "Categorías"],
+  ["bot", "Bot y avisos"],
+  ["frases", "Frases y fotos"],
+  ["archivo", "Nombres y archivo"],
+] as const;
+type Pestana = (typeof PESTANAS)[number][0];
 
 const TIPOS: Record<string, string> = {
   votacion: "Se vota",
@@ -89,6 +99,16 @@ function PanelAdmin() {
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [corr, setCorr] = useState<Correcciones | null>(null);
+  // Pestaña actual en la dirección (#bot, #categorias…): se puede recargar o pasar el link sin perderla
+  const [pestana, setPestana] = useState<Pestana>(() => {
+    const h = typeof window !== "undefined" ? window.location.hash.slice(1) : "";
+    return (PESTANAS.find(([id]) => id === h)?.[0] ?? "inicio") as Pestana;
+  });
+  const elegirPestana = (id: Pestana) => {
+    setPestana(id);
+    history.replaceState(null, "", `#${id}`);
+    window.scrollTo({ top: 0 });
+  };
 
   const cargar = useCallback(async () => {
     try {
@@ -132,10 +152,12 @@ function PanelAdmin() {
     accion(() => pedir("/api/admin/categorias/orden", { method: "POST", body: JSON.stringify({ ids }) }));
   };
 
+  const pendientes = tareasPendientes(p).filter((t) => !t.ok).length;
+  const premioMensual = p.categorias.find((c) => c.id === "puto-de-oro")?.titulo ?? "el premio del año";
   const deVotacion = p.resultados.categorias.filter((c) => c.tipo === "votacion" && c.resultados.length);
 
   return (
-    <div className="pt-6 space-y-16">
+    <div className="pt-6 space-y-12">
       <div className="flex flex-wrap items-end gap-4">
         <h1 className="disco text-5xl holo mr-auto">Panel de admin</h1>
         <Link href="/gala/pantalla" className="btn btn-chicle">
@@ -150,6 +172,27 @@ function PanelAdmin() {
         </div>
       )}
 
+      <nav aria-label="Secciones del panel" className="sticky top-0 z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 bg-noche/90 backdrop-blur border-b border-lila/15 flex gap-2 overflow-x-auto">
+        {PESTANAS.map(([id, texto]) => (
+          <button
+            key={id}
+            onClick={() => elegirPestana(id)}
+            aria-current={pestana === id ? "page" : undefined}
+            className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold ${
+              pestana === id ? "bg-crema text-noche" : "bg-terciopelo text-lila hover:text-crema"
+            }`}
+          >
+            {texto}
+            {id === "inicio" && pendientes > 0 && (
+              <span className="ml-2 inline-grid place-items-center min-w-5 h-5 px-1 rounded-full bg-oro text-noche text-xs">{pendientes}</span>
+            )}
+          </button>
+        ))}
+      </nav>
+
+      {pestana === "inicio" && (
+        <>
+          <Checklist p={p} irA={elegirPestana} />
       {/* Estado */}
       <section className="grid sm:grid-cols-3 gap-4">
         <Interruptor
@@ -175,10 +218,6 @@ function PanelAdmin() {
         />
       </section>
 
-      <CuentaRegresivaAdmin config={p.config} accion={accion} />
-
-      <PanelBot config={p.config} accion={accion} />
-
       {/* Resultados */}
       <section>
         <div className="flex flex-wrap items-baseline gap-4">
@@ -202,8 +241,9 @@ function PanelAdmin() {
               <ul className="mt-2 space-y-1.5">
                 {c.resultados.slice(0, 5).map((f) => (
                   <li key={f.id} className="text-sm">
-                    <div className="flex justify-between gap-3">
-                      <span className={`truncate ${f.ganador ? "text-oro font-semibold" : ""}`}>
+                    <div className="flex justify-between items-center gap-3">
+                      {f.imagen && <Captura src={f.imagen} alt="" className="w-10 h-7 rounded shrink-0" />}
+                      <span className={`truncate mr-auto ${f.ganador ? "text-oro font-semibold" : ""}`}>
                         {f.origen === "mensual" ? `${f.nombre}: ${fraseEnUnaLinea(f.descripcion)}` : f.nombre}
                       </span>
                       <span className="text-lila shrink-0">{f.votos}</span>
@@ -222,6 +262,28 @@ function PanelAdmin() {
         </div>
       </section>
 
+      {/* Quién votó */}
+      <section>
+        <h2 className="text-2xl font-extrabold">Quién votó</h2>
+        <p className="text-lila mt-1">Se ve quién votó y en cuántas categorías, no a quién.</p>
+        {p.votantes.length === 0 ? (
+          <p className="mt-4 text-crema/70">Todavía nadie.</p>
+        ) : (
+          <ul className="mt-4 flex flex-wrap gap-2">
+            {p.votantes.map((v) => (
+              <li key={v.nombre} className="bg-terciopelo rounded-full px-3 py-1.5 text-sm">
+                {v.nombre} <span className="text-lila">{v.categorias}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+        </>
+      )}
+
+      {pestana === "categorias" && (
+        <>
       {/* Categorías */}
       <section>
         <h2 className="text-2xl font-extrabold">Categorías</h2>
@@ -233,7 +295,7 @@ function PanelAdmin() {
             <strong className="text-crema">Automática</strong> (la calcula el bot con los datos del canal).
           </p>
           <p>
-            Los ganadores de cada encuesta mensual entran solos a Puto de Oro. Para una captura o frase, pegá el link del
+            Los ganadores de cada encuesta mensual entran solos a {premioMensual}. Para una captura o frase, pegá el link del
             mensaje de Discord (click derecho en el mensaje → Copiar enlace del mensaje) y se completa solo.
           </p>
         </div>
@@ -260,35 +322,38 @@ function PanelAdmin() {
         <NuevaCategoria accion={accion} />
       </section>
 
+        </>
+      )}
+
+      {pestana === "bot" && (
+        <>
+      <CuentaRegresivaAdmin config={p.config} accion={accion} />
+
+      <PanelBot config={p.config} accion={accion} premio={premioMensual} />
+
+        </>
+      )}
+
+      {pestana === "frases" && (
+        <>
       {/* Para quién cuenta cada frase */}
       {corr && <SeccionCorrecciones c={corr} accion={accion} />}
 
       {/* Fotos: cuáles cuentan como capturas y nominarlas */}
       <SeccionCapturas categorias={p.categorias} accion={accion} />
 
+        </>
+      )}
+
+      {pestana === "archivo" && (
+        <>
       {/* Nombres reales */}
       <SeccionNombres accion={accion} />
 
       {/* Ganadores de galas anteriores */}
       <SeccionArchivo accion={accion} />
 
-      {/* Quién votó */}
-      <section>
-        <h2 className="text-2xl font-extrabold">Quién votó</h2>
-        <p className="text-lila mt-1">Se ve quién votó y en cuántas categorías, no a quién.</p>
-        {p.votantes.length === 0 ? (
-          <p className="mt-4 text-crema/70">Todavía nadie.</p>
-        ) : (
-          <ul className="mt-4 flex flex-wrap gap-2">
-            {p.votantes.map((v) => (
-              <li key={v.nombre} className="bg-terciopelo rounded-full px-3 py-1.5 text-sm">
-                {v.nombre} <span className="text-lila">{v.categorias}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
+          <CopiaDeSeguridad />
       {/* Borrar */}
       <section className="border-2 border-rojo/40 rounded-2xl p-6">
         <h2 className="text-xl font-extrabold text-[var(--franja-0)]">Empezar una edición nueva</h2>
@@ -307,6 +372,8 @@ function PanelAdmin() {
           Borrar todos los votos
         </button>
       </section>
+        </>
+      )}
     </div>
   );
 }
@@ -1268,6 +1335,147 @@ function SeccionArchivo({ accion }: { accion: Accion }) {
           </a>
         </div>
       </form>
+    </section>
+  );
+}
+
+type Tarea = { ok: boolean; texto: string; detalle?: string; pestana?: Pestana; href?: string; info?: boolean };
+
+const MESES_NOMBRE = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+/** Lo que conviene tener listo antes de la gala. Las "info" no cuentan como pendientes. */
+function tareasPendientes(p: Panel): Tarea[] {
+  const t: Tarea[] = [];
+  const cats = p.resultados.categorias;
+
+  const empates = cats.filter((c) => c.empate.length > 1 && !c.desempateElegido);
+  t.push({
+    ok: empates.length === 0,
+    texto: empates.length ? `Empates sin elegir ganador: ${empates.map((c) => c.titulo).join(", ")}` : "No hay empates sin resolver",
+    detalle: empates.length ? "Si no elegís, en la gala ganan todos los empatados." : undefined,
+    pestana: "categorias",
+  });
+
+  const jurado = p.categorias.filter((c) => c.tipo === "jurado" && !c.nominados.some((n) => n.ganadorJurado));
+  t.push({
+    ok: jurado.length === 0,
+    texto: jurado.length ? `Falta elegir ganador del jurado: ${jurado.map((c) => c.titulo).join(", ")}` : "Las categorías del jurado tienen ganador",
+    pestana: "categorias",
+  });
+
+  const sinNominados = p.categorias.filter((c) => c.tipo !== "automatica" && c.nominados.length === 0);
+  if (sinNominados.length)
+    t.push({ ok: false, texto: `Categorías sin nominados: ${sinNominados.map((c) => c.titulo).join(", ")}`, pestana: "categorias" });
+
+  // Ganadoras de cada mes del año de la gala, hasta el último mes que ya se votó
+  const anio = p.resultados.anio;
+  const hoy = new Date();
+  const ultimoMes = hoy.getFullYear() > anio ? 12 : hoy.getMonth(); // el mes actual todavía se está anotando
+  const mensual = p.categorias.find((c) => c.id === "puto-de-oro");
+  const conGanadora = new Set((mensual?.nominados ?? []).map((n) => n.mes));
+  const faltan = Array.from({ length: ultimoMes }, (_, k) => k + 1).filter((m) => !conGanadora.has(`${anio}-${String(m).padStart(2, "0")}`));
+  t.push({
+    ok: faltan.length === 0,
+    texto: faltan.length
+      ? `Falta la ganadora de ${faltan.map((m) => MESES_NOMBRE[m - 1]).join(", ")}`
+      : `Están las ganadoras de todos los meses (hasta ${MESES_NOMBRE[Math.max(ultimoMes, 1) - 1]})`,
+    detalle: faltan.length ? "Si la encuesta todavía no cerró, el bot la carga sola. Si no, cargala a mano en Putoms." : undefined,
+    href: "/putoms",
+  });
+
+  t.push({
+    ok: Boolean(p.config.fechaGala),
+    texto: p.config.fechaGala
+      ? `Gala: ${new Date(p.config.fechaGala).toLocaleString("es-AR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}`
+      : "Falta poner la fecha de la gala",
+    pestana: "bot",
+  });
+
+  t.push({
+    ok: p.resultados.votantes > 0,
+    info: p.resultados.votantes > 0,
+    texto: p.resultados.votantes === 1 ? "Votó 1 persona" : `Votaron ${p.resultados.votantes} personas`,
+    detalle: p.votantes.length ? p.votantes.map((v) => v.nombre).join(", ") : undefined,
+  });
+
+  const sinDatos = cats.filter((c) => c.tipo === "automatica" && c.resultados.length === 0);
+  if (sinDatos.length)
+    t.push({
+      ok: true,
+      info: true,
+      texto: `Sin datos (no aparecen en la gala): ${sinDatos.map((c) => c.titulo).join(", ")}`,
+    });
+
+  t.push({
+    ok: true,
+    info: true,
+    texto: p.config.votacionAbierta ? "La votación está abierta: cerrala antes de la gala" : "La votación está cerrada",
+  });
+  t.push({
+    ok: true,
+    info: true,
+    texto: p.config.resultadosPublicos ? "Resultados publicados" : "Resultados ocultos: prendelos cuando empiece la gala",
+  });
+  t.push({ ok: true, info: true, texto: "Bajá una copia de seguridad antes de la gala", pestana: "archivo" });
+  return t;
+}
+
+function Checklist({ p, irA }: { p: Panel; irA: (id: Pestana) => void }) {
+  const tareas = tareasPendientes(p);
+  const pendientes = tareas.filter((t) => !t.ok).length;
+  return (
+    <section className="rounded-2xl bg-terciopelo p-5 sm:p-6">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <h2 className="text-2xl font-extrabold">Antes de la gala</h2>
+        <span className={pendientes ? "text-oro font-semibold" : "text-[var(--franja-3)] font-semibold"}>
+          {pendientes ? `${pendientes} ${pendientes === 1 ? "cosa pendiente" : "cosas pendientes"}` : "Todo listo"}
+        </span>
+      </div>
+      <ul className="mt-4 space-y-3">
+        {tareas.map((t, i) => (
+          <li key={i} className="flex gap-3 items-start">
+            <span
+              aria-hidden
+              className={`mt-0.5 w-6 h-6 shrink-0 rounded-full grid place-items-center text-xs font-black ${
+                t.info ? "bg-lila/20 text-lila" : t.ok ? "bg-[var(--franja-3)] text-noche" : "bg-oro text-noche"
+              }`}
+            >
+              {t.info ? "i" : t.ok ? "✓" : "!"}
+            </span>
+            <div className="min-w-0">
+              <p className={t.ok ? "text-crema/85" : "text-crema font-semibold"}>
+                {t.texto}
+                {t.pestana && (
+                  <button className="ml-2 text-sm underline text-lila hover:text-crema" onClick={() => irA(t.pestana as Pestana)}>
+                    ir
+                  </button>
+                )}
+                {t.href && (
+                  <Link className="ml-2 text-sm underline text-lila hover:text-crema" href={t.href}>
+                    ir
+                  </Link>
+                )}
+              </p>
+              {t.detalle && <p className="text-sm text-lila mt-0.5">{t.detalle}</p>}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function CopiaDeSeguridad() {
+  return (
+    <section className="rounded-2xl bg-terciopelo p-6">
+      <h2 className="text-xl font-extrabold">Copia de seguridad</h2>
+      <p className="text-lila mt-1 max-w-2xl">
+        Baja un archivo con todo lo de la página: categorías, nominados, votos, estadísticas, correcciones y nombres.
+        Conviene bajarla antes de la gala y antes de borrar votos.
+      </p>
+      <a href="/api/admin/backup" download className="btn btn-chicle mt-4 inline-flex">
+        Bajar copia
+      </a>
     </section>
   );
 }

@@ -106,7 +106,7 @@ function Interruptor({ titulo, texto, encendido, onCambiar }: { titulo: string; 
   );
 }
 
-export function PanelBot({ config, accion }: { config: ConfigPagina; accion: Accion }) {
+export function PanelBot({ config, accion, premio = "el premio del año" }: { config: ConfigPagina; accion: Accion; premio?: string }) {
   const [d, setD] = useState<DatosBot | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -158,7 +158,7 @@ export function PanelBot({ config, accion }: { config: ConfigPagina; accion: Acc
 
       <Info d={d} />
       <Ajustes d={d} config={config} accion={accion} recargar={cargar} />
-      <Acciones d={d} ordenar={ordenar} />
+      <Acciones d={d} ordenar={ordenar} premio={premio} />
       <Historial ordenes={d.ordenes} />
     </section>
   );
@@ -337,7 +337,15 @@ function Ajustes({ d, config, accion, recargar }: { d: DatosBot; config: ConfigP
   );
 }
 
-function Acciones({ d, ordenar }: { d: DatosBot; ordenar: (tipo: string, args?: Record<string, unknown>) => Promise<number> }) {
+function Acciones({
+  d,
+  ordenar,
+  premio,
+}: {
+  d: DatosBot;
+  ordenar: (tipo: string, args?: Record<string, unknown>) => Promise<number>;
+  premio: string;
+}) {
   const anioActual = new Date().getFullYear();
   const [anioStats, setAnioStats] = useState(String(anioActual));
   const [mes, setMes] = useState(mesPasado());
@@ -416,7 +424,7 @@ function Acciones({ d, ordenar }: { d: DatosBot; ordenar: (tipo: string, args?: 
 
         <div className={tarjeta}>
           <p className="font-bold">Encuestas terminadas</p>
-          <p className="text-sm text-crema/75">Anuncia ya a los ganadores de las encuestas que cerraron y los carga en Puto de Oro (también lo hace solo cada 20 minutos).</p>
+          <p className="text-sm text-crema/75">Anuncia ya a los ganadores de las encuestas que cerraron y los carga en {premio} (también lo hace solo cada 20 minutos).</p>
           <div className="mt-auto">{boton("cerrar", "Anunciar ganadores", () => pedirA("cerrar", "cerrar_encuestas"))}</div>
         </div>
 
@@ -545,7 +553,7 @@ function Acciones({ d, ordenar }: { d: DatosBot; ordenar: (tipo: string, args?: 
 
         <div className={`${tarjeta} md:col-span-2 xl:col-span-1`}>
           <p className="font-bold">Encuestas viejas</p>
-          <p className="text-sm text-crema/75">Carga en Puto de Oro a los ganadores de las encuestas que hicieron a mano. Primero mirá la vista previa.</p>
+          <p className="text-sm text-crema/75">Carga en {premio} a los ganadores de las encuestas que hicieron a mano. Primero mirá la vista previa.</p>
           <div className="flex gap-2">
             <input className={`${campo} w-28`} type="number" value={anioImp} onChange={(e) => setAnioImp(e.target.value)} aria-label="Año" />
             <input className={campo} value={pregunta} onChange={(e) => setPregunta(e.target.value)} placeholder="Filtrar por pregunta (opcional)" />
