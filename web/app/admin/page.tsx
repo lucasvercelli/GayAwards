@@ -235,7 +235,7 @@ function PanelAdmin() {
               </p>
               {c.empate.length > 1 && (
                 <p className="text-xs text-oro mt-0.5">
-                  {c.desempateElegido ? "Empate desempatado a mano" : "Empate: elegí el ganador abajo, en Categorías"}
+                  {c.desempateElegido ? "Empate desempatado a mano" : "Empate: elegí el ganador en la pestaña Categorías"}
                 </p>
               )}
               <ul className="mt-2 space-y-1.5">
@@ -444,7 +444,9 @@ function EditorCategoria({
   if (cat.tipo === "jurado") resumen += ganadoresJurado ? ", ganador elegido" : ", falta elegir ganador";
   if (cat.tipo === "automatica") resumen = resultado?.resultados.length ? `ganador: ${resultado.resultados.filter((r) => r.ganador).map((r) => r.nombre).join(" y ")}` : "sin datos todavía";
   const hayEmpate = (resultado?.empate.length ?? 0) > 1;
-  if (hayEmpate) resumen += resultado?.desempateElegido ? " · empate desempatado a mano" : " · ¡empate! elegí el ganador";
+  const variosGanadores = (resultado?.resultados.filter((r) => r.ganador).length ?? 0) > 1;
+  if (hayEmpate)
+    resumen += resultado?.desempateElegido ? " · empate desempatado a mano" : variosGanadores ? " · ¡empate! elegí el ganador" : " · empate (se desempató solo)";
 
   return (
     <div className="flex gap-2 items-start">
@@ -477,7 +479,7 @@ function EditorCategoria({
           >
             {TIPOS[cat.tipo] ?? cat.tipo}
           </span>
-          <span className={`text-sm ${(cat.tipo === "jurado" && !ganadoresJurado) || (hayEmpate && !resultado?.desempateElegido) ? "text-oro" : "text-lila"}`}>{resumen}</span>
+          <span className={`text-sm ${(cat.tipo === "jurado" && !ganadoresJurado) || (hayEmpate && variosGanadores) ? "text-oro" : "text-lila"}`}>{resumen}</span>
           <span className="ml-auto text-lila" aria-hidden>{abierta ? "−" : "+"}</span>
         </summary>
         <div className="px-5 pb-5 space-y-5">
@@ -576,13 +578,17 @@ function Desempate({ resultado, accion }: { resultado: CategoriaResultado; accio
   const elegir = (clave: string | null, ok: string) =>
     accion(() => pedir("/api/admin/desempate", { method: "POST", body: JSON.stringify({ categoriaId: resultado.id, clave }) }), ok);
   const elegido = resultado.desempateElegido;
+  const ganadores = resultado.resultados.filter((r) => r.ganador);
+  const soloSe = !elegido && ganadores.length === 1; // se desempató solo (el que llegó primero)
   return (
-    <div className="rounded-xl border-2 border-oro/50 bg-oro/10 p-4">
-      <p className="font-bold text-oro">Empate entre {resultado.empate.length}</p>
+    <div className={`rounded-xl border-2 p-4 ${soloSe || elegido ? "border-lila/30 bg-noche/40" : "border-oro/50 bg-oro/10"}`}>
+      <p className={`font-bold ${soloSe || elegido ? "text-crema" : "text-oro"}`}>Empate entre {resultado.empate.length}</p>
       <p className="text-sm text-crema/80 mt-0.5">
         {elegido
           ? "Ya elegiste quién gana. En la gala y en el Salón aparece solo ese. Podés cambiarlo o volver al empate."
-          : "Elegí quién se lleva el premio. Si no elegís, en la gala ganan todos los empatados."}
+          : soloSe
+            ? `Se desempata solo: gana ${ganadores[0].nombre}, que llegó primero. Si querés otro, elegilo.`
+            : "Elegí quién se lleva el premio. Si no elegís, en la gala ganan todos los empatados."}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         {resultado.empate.map((e) => (
@@ -1348,7 +1354,8 @@ function tareasPendientes(p: Panel): Tarea[] {
   const t: Tarea[] = [];
   const cats = p.resultados.categorias;
 
-  const empates = cats.filter((c) => c.empate.length > 1 && !c.desempateElegido);
+  // Solo las que siguen con más de un ganador (las que se desempatan solas por fecha no cuentan)
+  const empates = cats.filter((c) => c.resultados.filter((r) => r.ganador).length > 1);
   t.push({
     ok: empates.length === 0,
     texto: empates.length ? `Empates sin elegir ganador: ${empates.map((c) => c.titulo).join(", ")}` : "No hay empates sin resolver",

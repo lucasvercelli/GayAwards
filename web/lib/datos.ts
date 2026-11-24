@@ -268,9 +268,12 @@ export type FilaResultado = CategoriaResultado["resultados"][number];
 
 export async function quienVotoQue() {
   await dbLista();
-  return db
-    .select({ votante: votos.votanteNombre, categoriaId: votos.categoriaId, actualizadoEn: votos.actualizadoEn })
-    .from(votos);
+  const [filas, apodos] = await Promise.all([
+    db.select({ votante: votos.votanteNombre, categoriaId: votos.categoriaId, actualizadoEn: votos.actualizadoEn }).from(votos),
+    leerApodos(),
+  ]);
+  // Se guarda el nombre de Discord: se muestra el real de Admin → Nombres
+  return filas.map((f) => ({ ...f, votante: apodos.get(normalClave(f.votante)) ?? f.votante }));
 }
 
 export async function leerEstadisticas(anio: number) {

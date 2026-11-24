@@ -3,6 +3,7 @@ import { db, dbLista } from "@/lib/db";
 import { votos } from "@/lib/schema";
 import { error, esElBot, json } from "@/lib/api";
 import { categoriasConNominados, leerConfig } from "@/lib/datos";
+import { leerApodos, normalClave } from "@/lib/apodos";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,7 @@ export async function GET(req: Request) {
     })
     .from(votos)
     .groupBy(votos.votanteId);
+  const apodos = await leerApodos();
   const categorias = (await categoriasConNominados()).filter((c) => c.tipo === "votacion" && c.nominados.length > 0).length;
   return json({
     abierta: config.votacionAbierta,
@@ -31,6 +33,6 @@ export async function GET(req: Request) {
     fechaGala: config.cuentaRegresiva ? config.fechaGala : null,
     votantes: filas
       .sort((a, b) => Number(a.ultimo) - Number(b.ultimo))
-      .map((f) => ({ id: f.id, nombre: f.nombre, categorias: Number(f.categorias) })),
+      .map((f) => ({ id: f.id, nombre: apodos.get(normalClave(f.nombre)) ?? f.nombre, categorias: Number(f.categorias) })),
   });
 }
