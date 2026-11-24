@@ -202,15 +202,24 @@ function armar(d: Required<Datos>): Historia[] {
   const porMes = p.por_mes ?? null;
   const maxMes = porMes ? Math.max(...porMes) : 0;
   if (porMes && maxMes > 0) {
-    const mes = porMes.indexOf(maxMes);
+    // Si hay empate, van todos los meses empatados
+    const top = porMes.map((n, k) => (n === maxMes ? k : -1)).filter((k) => k >= 0);
+    const nombres = top.map((k) => MESES[k]);
+    const lista = nombres.length === 1 ? nombres[0] : `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}`;
+    const muchos = top.length > 3;
     h.push({
       clave: "mes",
       color: 4,
       contenido: (
         <>
-          <p className={`${titulo} entra`}>Tu mes más gay</p>
-          <p className="disco text-[clamp(3.4rem,15vw,6.5rem)] leading-[0.95] mt-3 entra-grande capitalize" style={{ animationDelay: "0.25s" }}>
-            {MESES[mes]}
+          <p className={`${titulo} entra`}>{top.length > 1 ? "Tus meses más gays" : "Tu mes más gay"}</p>
+          <p
+            className={`disco leading-[0.95] mt-3 entra-grande first-letter:uppercase ${
+              muchos ? "text-[clamp(2rem,8vw,3.4rem)]" : top.length > 1 ? "text-[clamp(2.4rem,10vw,4.4rem)]" : "text-[clamp(3.4rem,15vw,6.5rem)]"
+            }`}
+            style={{ animationDelay: "0.25s" }}
+          >
+            {muchos ? `Empate entre ${top.length} meses` : lista}
           </p>
           <div className="mt-8 flex items-end gap-1.5 h-32 entra" style={{ animationDelay: "0.6s" }} aria-hidden>
             {porMes.map((n, k) => (
@@ -219,17 +228,19 @@ function armar(d: Required<Datos>): Historia[] {
                   className="w-full rounded-t-md barra-subir"
                   style={{
                     height: `${Math.max((n / maxMes) * 100, n ? 6 : 2)}%`,
-                    background: k === mes ? "var(--color-oro)" : COLORES_ORGULLO[k % 6],
-                    opacity: k === mes ? 1 : 0.55,
+                    background: n === maxMes ? "var(--color-oro)" : COLORES_ORGULLO[k % 6],
+                    opacity: n === maxMes ? 1 : 0.55,
                     animationDelay: `${0.7 + k * 0.05}s`,
                   }}
                 />
-                <span className="text-[0.65rem] text-crema/60">{MESES_CORTOS[k]}</span>
+                <span className={`text-[0.65rem] ${n === maxMes ? "text-oro font-bold" : "text-crema/60"}`}>{MESES_CORTOS[k]}</span>
               </div>
             ))}
           </div>
           <p className="mt-6 text-xl text-crema/90 entra" style={{ animationDelay: "1.2s" }}>
-            Te anotaron {maxMes} {maxMes === 1 ? "vez" : "veces"}. ¿Qué te pasó en {MESES[mes]}?
+            {top.length === 1
+              ? `Te anotaron ${maxMes} ${maxMes === 1 ? "vez" : "veces"}. ¿Qué te pasó en ${nombres[0]}?`
+              : `Te anotaron ${maxMes} ${maxMes === 1 ? "vez" : "veces"} en cada uno. Un año parejito de gay.`}
           </p>
         </>
       ),
