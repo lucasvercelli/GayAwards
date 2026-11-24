@@ -20,6 +20,8 @@ type Orden = {
   actualizadoEn: number;
 };
 
+type PlanRol = { premio: string; goty: boolean; rol_existe: boolean; dar: string[]; sacar: string[]; sin_encontrar: string[] };
+
 type Seleccion = { mes: string; frases: { id: string; texto: string; acusado: string | null; reacciones: number; url: string }[]; guardadoPor: string | null; guardadoEn: number };
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -374,10 +376,13 @@ function Acciones({
   const [todos, setTodos] = useState(false);
   const [anioImg, setAnioImg] = useState(String(anioActual));
   const [enviando, setEnviando] = useState<string | null>(null);
+  const [idRoles, setIdRoles] = useState<number | null>(null);
 
   const porId = useMemo(() => new Map(d.ordenes.map((o) => [o.id, o])), [d.ordenes]);
   const candidatas = idCandidatas ? porId.get(idCandidatas) : undefined;
   const vista = idVista ? porId.get(idVista) : undefined;
+  const ordenRoles = idRoles ? porId.get(idRoles) : undefined;
+  const planRoles = Array.isArray(ordenRoles?.datos) ? (ordenRoles.datos as PlanRol[]) : null;
   const canales = d.estado?.canales ?? [];
 
   const pedirA = async (clave: string, tipo: string, args: Record<string, unknown> = {}) => {
@@ -592,6 +597,71 @@ function Acciones({
                 void pedirA("msg", "mensaje", { canal: canalMsg, texto, everyone: todos }).then((id) => id && setTexto(""));
             }, "btn-chicle ml-auto", !canalMsg || !texto.trim())}
           </div>
+        </div>
+
+        <div className={`${tarjeta} md:col-span-2 xl:col-span-3`}>
+          <p className="font-bold">Roles de los ganadores</p>
+          <p className="text-sm text-crema/75">
+            Cada ganador recibe en Discord un rol con el nombre del premio (se ve en su perfil). No llevan año: el año que
+            viene se le saca al que lo tenía y pasa al nuevo. El de {premio} va dorado y separado en la lista de miembros.
+            Primero mirá a quién le toca; después entregalos.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {boton("rolesVer", "Ver a quién le toca", async () => {
+              const id = await pedirA("rolesVer", "roles", { aplicar: false });
+              if (id) setIdRoles(id);
+            })}
+            {boton(
+              "roles",
+              "Entregar roles",
+              async () => {
+                if (!confirm("¿Entregar los roles en Discord? A los que los tenían de antes (y no ganaron) se les sacan.")) return;
+                const id = await pedirA("roles", "roles", { aplicar: true });
+                if (id) setIdRoles(id);
+              },
+              "btn-chicle",
+              !planRoles
+            )}
+          </div>
+          {!planRoles && !enMarcha(ordenRoles) && (
+            <p className="text-xs text-lila">Para entregar, primero tocá “Ver a quién le toca”.</p>
+          )}
+          {enMarcha(ordenRoles) && <p className="text-sm text-lila">El bot lo está armando… (tarda hasta 30 segundos)</p>}
+          {ordenRoles?.resultado && !enMarcha(ordenRoles) && (
+            <p className={`text-sm font-semibold ${ordenRoles.estado === "ok" ? "text-[var(--franja-3)]" : "text-oro"}`}>
+              {ordenRoles.resultado}
+            </p>
+          )}
+          {planRoles && (
+            <ul className="divide-y divide-lila/10 rounded-xl border border-lila/15">
+              {planRoles.map((r) => (
+                <li key={r.premio} className="px-4 py-3 text-sm flex flex-wrap gap-x-6 gap-y-1">
+                  <span className={`font-bold min-w-44 ${r.goty ? "text-oro" : "text-crema"}`}>
+                    {r.premio}
+                    {r.goty && <span className="ml-2 text-xs font-semibold">separado en la lista</span>}
+                    {!r.rol_existe && <span className="ml-2 text-xs text-lila font-normal">(rol nuevo)</span>}
+                  </span>
+                  <span>
+                    <span className="text-lila">Recibe:</span> {r.dar.length ? r.dar.join(", ") : "—"}
+                  </span>
+                  {r.sacar.length > 0 && (
+                    <span>
+                      <span className="text-lila">Se le saca a:</span> {r.sacar.join(", ")}
+                    </span>
+                  )}
+                  {r.sin_encontrar.length > 0 && (
+                    <span className="text-oro">
+                      No encontré: {r.sin_encontrar.join(", ")}
+                      <span className="block text-xs text-lila font-normal">
+                        Si el nominado tiene otro nombre, agregalo en Nombres y archivo → Nombres (por ejemplo
+                        “felipe=Pipe”) y volvé a mirar.
+                      </span>
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         <div className={`${tarjeta} md:col-span-2 xl:col-span-1`}>

@@ -15,6 +15,7 @@ export const TIPOS_ORDEN = [
   "importar", // encuestas viejas: vista previa o cargar
   "mensaje", // mandar un mensaje como el bot
   "imagenes", // HTML con las capturas del año, por privado
+  "roles", // roles de Discord para los ganadores (vista previa o entregar)
 ] as const;
 export type TipoOrden = (typeof TIPOS_ORDEN)[number];
 

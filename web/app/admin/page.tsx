@@ -1424,6 +1424,7 @@ function tareasPendientes(p: Panel): Tarea[] {
     texto: p.config.resultadosPublicos ? "Resultados publicados" : "Resultados ocultos: prendelos cuando empiece la gala",
   });
   t.push({ ok: true, info: true, texto: "Bajá una copia de seguridad antes de la gala", pestana: "archivo" });
+  t.push({ ok: true, info: true, texto: "Después de la gala: entregá los roles de Discord a los ganadores", pestana: "bot" });
   return t;
 }
 
