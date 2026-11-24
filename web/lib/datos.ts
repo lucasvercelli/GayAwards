@@ -3,6 +3,7 @@ import { db, dbLista } from "./db";
 import { categorias, config, estadisticas, nominados, votos } from "./schema";
 import { anioEdicion, filasAutomaticas } from "./premios";
 import { fraseEnUnaLinea } from "./frase";
+import { leerApodos, normalClave } from "./apodos";
 
 export type Config = {
   votacionAbierta: boolean;
@@ -92,9 +93,12 @@ export async function categoriasConNominados() {
   await dbLista();
   const cats = await db.select().from(categorias).orderBy(asc(categorias.orden), asc(categorias.titulo));
   const noms = (await db.select().from(nominados).orderBy(asc(nominados.mes), asc(nominados.id))).filter((n) => deEsteAnio(n));
+  // Quién la anotó o la subió, con el nombre real de Admin → Nombres (se guardó el de Discord)
+  const apodos = await leerApodos();
+  const real = (n: FilaNominado) => (n.autor ? { ...n, autor: apodos.get(normalClave(n.autor)) ?? n.autor } : n);
   return cats.map((c) => ({
     ...c,
-    nominados: noms.filter((n) => n.categoriaId === c.id).map(nominadoPublico),
+    nominados: noms.filter((n) => n.categoriaId === c.id).map((n) => nominadoPublico(real(n))),
   }));
 }
 export type CategoriaConNominados = Awaited<ReturnType<typeof categoriasConNominados>>[number];

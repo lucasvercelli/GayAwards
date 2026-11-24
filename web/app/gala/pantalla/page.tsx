@@ -554,7 +554,7 @@ function Nominados({ cat, claro, sonido, leer }: { cat: CategoriaResultado; clar
   // Categoría de capturas (la mayoría con imagen): la imagen es lo que importa, va grande y siempre
   const deCapturas = cantidad > 0 && lista.filter((f) => f.imagen).length * 2 >= cantidad;
   const columnas = deCapturas
-    ? cantidad <= 4 ? cantidad : cantidad <= 6 ? 3 : cantidad <= 12 ? 4 : 5
+    ? cantidad <= 4 ? cantidad : cantidad <= 6 ? 3 : cantidad <= 8 ? 4 : 6
     : cantidad <= 3 ? cantidad : cantidad === 4 ? 2 : cantidad <= 6 ? 3 : cantidad <= 12 ? 4 : 5;
   const filas = Math.ceil(cantidad / Math.max(columnas, 1));
   const altoCaptura = filas <= 1 ? 44 : filas === 2 ? 27 : filas === 3 ? 15 : 10; // en vh
