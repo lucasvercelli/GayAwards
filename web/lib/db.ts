@@ -210,6 +210,7 @@ async function preparar() {
   await crearPutomaniaco();
   await correccionesNoviembre();
   await felipeEsPipe();
+  await esMati();
 }
 
 // Categoría automática que pidió Lucas el 15/11/2026: el que más PUTOM ganó en el año. Se crea una sola vez.
@@ -299,6 +300,18 @@ async function correccionesNoviembre() {
      WHERE nombre LIKE '% y %' AND categoria_id IN (SELECT id FROM categorias WHERE lower(titulo) LIKE '%dúo%' OR lower(titulo) LIKE '%duo%')`
   );
   await client.execute("INSERT OR REPLACE INTO config (clave, valor) VALUES ('correcciones_nov_v1', '1')");
+}
+
+/** Una sola vez: MatiBar y Choiwee son la misma persona y se llama Mati */
+async function esMati() {
+  const ya = await client.execute("SELECT valor FROM config WHERE clave = 'apodo_mati_v1'");
+  if (ya.rows.length) return;
+  for (const clave of ["matibar", "choiwee"]) {
+    await client.execute({ sql: "INSERT OR REPLACE INTO apodos (clave, nombre) VALUES (?, 'Mati')", args: [clave] });
+  }
+  await client.execute("UPDATE apodos SET nombre = 'Mati' WHERE nombre IN ('Choiwee', 'MatiBar', 'Matibar')");
+  await client.execute("UPDATE nominados SET nombre = 'Mati' WHERE lower(nombre) IN ('choiwee', 'matibar')");
+  await client.execute("INSERT OR REPLACE INTO config (clave, valor) VALUES ('apodo_mati_v1', '1')");
 }
 
 /** Una sola vez: Felipe (nominado y campeón 2025) es Pipe en Discord */
