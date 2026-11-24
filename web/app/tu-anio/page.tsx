@@ -20,6 +20,19 @@ function fechaLarga(iso: string) {
   return `${dia} de ${MESES[m - 1]}`;
 }
 
+/** Las 3 horas seguidas (dando la vuelta a la medianoche) con más frases; en empate, la de la hora central más fuerte */
+function mejorFranja(c: number[]) {
+  let mejor: { desde: number; centro: number; total: number; pico: number } | null = null;
+  for (let d = 0; d < 24; d++) {
+    const centro = (d + 1) % 24;
+    const total = c[d] + c[centro] + c[(d + 2) % 24];
+    if (!mejor || total > mejor.total || (total === mejor.total && c[centro] > mejor.pico)) {
+      mejor = { desde: d, centro, total, pico: c[centro] };
+    }
+  }
+  return mejor;
+}
+
 function textoHora(h: number) {
   if (h < 6) return "De madrugada. ¿Qué hacías despierto?";
   if (h < 12) return "A la mañana. Sin filtro desde temprano.";
@@ -223,22 +236,43 @@ function armar(d: Required<Datos>): Historia[] {
     });
   }
 
-  // Tu hora peligrosa
+  // Tu franja peligrosa: las 3 horas seguidas con más frases (pasando por la medianoche), con las 24 horas en barras
   const porHora = p.por_hora ?? null;
-  const maxHora = porHora ? Math.max(...porHora) : 0;
-  if (porHora && maxHora > 0 && p.anotado >= 3) {
-    const hora = porHora.indexOf(maxHora);
+  const franja = porHora ? mejorFranja(porHora) : null;
+  if (porHora && franja && franja.total >= 2) {
+    const maxH = Math.max(...porHora);
+    const enFranja = (k: number) => [franja.desde, (franja.desde + 1) % 24, (franja.desde + 2) % 24].includes(k);
     h.push({
       clave: "hora",
       color: 2,
       contenido: (
         <>
-          <p className={`${titulo} entra`}>Tu hora peligrosa</p>
-          <p className={`${grande} entra-grande mt-2`} style={{ animationDelay: "0.25s" }}>
-            {String(hora).padStart(2, "0")}h
+          <p className={`${titulo} entra`}>Tu horario peligroso</p>
+          <p className="disco text-[clamp(2.8rem,12vw,5.2rem)] leading-[0.95] mt-3 entra-grande" style={{ animationDelay: "0.25s" }}>
+            de {franja.desde} a {(franja.desde + 3) % 24} hs
           </p>
-          <p className="mt-8 text-xl text-crema/90 entra" style={{ animationDelay: "0.9s" }}>
-            {textoHora(hora)} A esa hora te anotaron {maxHora} {maxHora === 1 ? "vez" : "veces"}.
+          <div className="mt-8 flex items-end gap-[2px] h-28 entra" style={{ animationDelay: "0.6s" }} aria-hidden>
+            {porHora.map((n, k) => (
+              <div
+                key={k}
+                className="flex-1 rounded-t-sm barra-subir"
+                style={{
+                  height: `${Math.max((n / maxH) * 100, 3)}%`,
+                  background: enFranja(k) ? "var(--color-oro)" : "rgba(255,242,250,0.25)",
+                  animationDelay: `${0.7 + k * 0.02}s`,
+                }}
+              />
+            ))}
+          </div>
+          <div className="flex justify-between text-[0.65rem] text-crema/60 mt-1" aria-hidden>
+            <span>0</span>
+            <span>6</span>
+            <span>12</span>
+            <span>18</span>
+            <span>23</span>
+          </div>
+          <p className="mt-6 text-xl text-crema/90 entra" style={{ animationDelay: "1.1s" }}>
+            {textoHora(franja.centro)} En esas horas te anotaron {franja.total} {franja.total === 1 ? "vez" : "veces"}.
           </p>
         </>
       ),
