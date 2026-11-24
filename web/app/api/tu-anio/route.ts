@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { usuarioActual } from "@/lib/auth";
-import { ganadoresDelAnio, leerConfig } from "@/lib/datos";
+import { ganadoresDelAnio, leerConfig, resultados } from "@/lib/datos";
 import { anioEdicion, leerPersonas } from "@/lib/premios";
 import { error, json } from "@/lib/api";
 import { leerApodos, normalClave } from "@/lib/apodos";
@@ -27,6 +27,13 @@ export async function GET(req: NextRequest) {
     .sort((a, b) => b[1].anotado - a[1].anotado);
   const puesto = ranking.findIndex(([k]) => k === id);
   const totalFrases = ranking.reduce((s, [, p]) => s + p.anotado, 0);
+  // Y en el de "anotaste"
+  const anotan = Object.entries(personas)
+    .filter(([, p]) => p.anoto > 0)
+    .sort((a, b) => b[1].anoto - a[1].anoto);
+  const puestoAnoto = anotan.findIndex(([k]) => k === id);
+  // El año pasado (si estaba)
+  const antes = (await leerPersonas(anio - 1))?.[id] ?? null;
 
   // Nombre real según la lista de Nombres de Admin ("onore" -> "Tomi")
   const apodos = await leerApodos();
@@ -39,12 +46,33 @@ export async function GET(req: NextRequest) {
         .map((g) => ({ mes: g.mes, frase: g.descripcion }))
     : [];
 
+  // En qué categorías estuvo nominado. Si ganó, solo se dice cuando los resultados ya están publicados.
+  const yo = persona ? real(persona.nombre) : null;
+  const esYo = (f: { nombre: string; discordUserId?: string | null }) =>
+    f.discordUserId
+      ? f.discordUserId === id
+      : f.nombre
+          .split(/\s*(?:&|,|\+|\s y\s)\s*/i)
+          .some((n) => n.trim() && real(n.trim()) === yo);
+  const nominaciones = persona
+    ? (await resultados()).categorias
+        .filter((c) => c.resultados.some(esYo))
+        .map((c) => ({
+          titulo: c.titulo,
+          gano: config.resultadosPublicos ? c.resultados.some((f) => f.ganador && esYo(f)) : null,
+        }))
+    : [];
+
   return json({
     publicado: config.tuAnioPublico,
     anio,
     persona,
     puesto: puesto >= 0 ? puesto + 1 : null,
     deCuantos: ranking.length,
+    puestoAnoto: puestoAnoto >= 0 ? puestoAnoto + 1 : null,
+    deCuantosAnotan: anotan.length,
+    anterior: antes ? { anotado: antes.anotado, anoto: antes.anoto } : null,
+    nominaciones,
     totalFrases,
     meses,
     // para que los admins puedan elegir a quién mirar

@@ -27,6 +27,11 @@ export type Persona = {
   a_quien_mas: { nombre: string; cantidad: number } | null;
   racha: number;
   finalista: number;
+  // Desde noviembre de 2026 (los sube el bot): cuándo te anotan, tu primera frase y con quién aparecés en diálogos
+  por_mes?: number[] | null;
+  por_hora?: number[] | null;
+  primera?: { texto: string; fecha: string; autor: string; url: string } | null;
+  duo?: { nombre: string; cantidad: number } | null;
 };
 
 export const CLAVES_AUTOMATICAS: Record<string, { nombre: string; explicacion: string }> = {

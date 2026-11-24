@@ -6,6 +6,7 @@ import { error, esElBot } from "@/lib/api";
 import { ganadoresDelAnio, leerConfig } from "@/lib/datos";
 import { anioEdicion, leerPersonas } from "@/lib/premios";
 import { leerApodos, normalClave } from "@/lib/apodos";
+import { personalidad } from "@/lib/personalidad";
 import { fraseEnUnaLinea } from "@/lib/frase";
 
 export const dynamic = "force-dynamic";
@@ -83,6 +84,11 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/bot/tu-anio/
             Gay Awards {anio}
           </div>
           <div style={{ fontFamily: "Disco", fontSize: tamNombre, lineHeight: 1, marginTop: 24, display: "flex" }}>{p.nombre}</div>
+          <div style={{ display: "flex", marginTop: 20 }}>
+            <div style={{ display: "flex", background: "#ffc93c", color: "#1b0a33", fontSize: 30, fontWeight: 800, borderRadius: 999, padding: "8px 26px" }}>
+              {personalidad(p, meses).nombre}
+            </div>
+          </div>
 
           {frase && (
             <div style={{ display: "flex", flexDirection: "column", marginTop: 48 }}>

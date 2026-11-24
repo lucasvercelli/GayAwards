@@ -9,6 +9,23 @@ import { Aviso } from "@/components/Aviso";
 import { COLORES_ORGULLO, FRANJA_CLARA, confetiGanador, nombreMes, pedir } from "@/lib/cliente";
 import type { Persona } from "@/lib/premios";
 import { Frase } from "@/components/Frase";
+import { personalidad } from "@/lib/personalidad";
+
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const MESES_CORTOS = ["E", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
+
+/** "2026-02-01" → "1 de febrero" */
+function fechaLarga(iso: string) {
+  const [, m, dia] = iso.split("-").map(Number);
+  return `${dia} de ${MESES[m - 1]}`;
+}
+
+function textoHora(h: number) {
+  if (h < 6) return "De madrugada. ¿Qué hacías despierto?";
+  if (h < 12) return "A la mañana. Sin filtro desde temprano.";
+  if (h < 19) return "A plena luz del día. Sin vergüenza.";
+  return "A la noche, el horario estelar.";
+}
 
 type Datos = {
   publicado: boolean;
@@ -19,6 +36,10 @@ type Datos = {
   totalFrases?: number;
   meses?: { mes: string | null; frase: string }[];
   personas?: { id: string; nombre: string }[];
+  puestoAnoto?: number | null;
+  deCuantosAnotan?: number;
+  anterior?: { anotado: number; anoto: number } | null;
+  nominaciones?: { titulo: string; gano: boolean | null }[];
 };
 
 type Historia = { clave: string; color: number; contenido: React.ReactNode };
@@ -154,6 +175,71 @@ function armar(d: Required<Datos>): Historia[] {
               Puesto {d.puesto} de {d.deCuantos}. {quip}
             </p>
           )}
+          {d.anterior && (
+            <p className="mt-3 text-lg text-crema/80 entra" style={{ animationDelay: "1.4s" }}>
+              {comparar(p.anotado, d.anterior.anotado, d.anio - 1)}
+            </p>
+          )}
+        </>
+      ),
+    });
+  }
+
+  // Tu mes más gay, con una barrita por mes
+  const porMes = p.por_mes ?? null;
+  const maxMes = porMes ? Math.max(...porMes) : 0;
+  if (porMes && maxMes > 0) {
+    const mes = porMes.indexOf(maxMes);
+    h.push({
+      clave: "mes",
+      color: 4,
+      contenido: (
+        <>
+          <p className={`${titulo} entra`}>Tu mes más gay</p>
+          <p className="disco text-[clamp(3.4rem,15vw,6.5rem)] leading-[0.95] mt-3 entra-grande capitalize" style={{ animationDelay: "0.25s" }}>
+            {MESES[mes]}
+          </p>
+          <div className="mt-8 flex items-end gap-1.5 h-32 entra" style={{ animationDelay: "0.6s" }} aria-hidden>
+            {porMes.map((n, k) => (
+              <div key={k} className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
+                <div
+                  className="w-full rounded-t-md barra-subir"
+                  style={{
+                    height: `${Math.max((n / maxMes) * 100, n ? 6 : 2)}%`,
+                    background: k === mes ? "var(--color-oro)" : COLORES_ORGULLO[k % 6],
+                    opacity: k === mes ? 1 : 0.55,
+                    animationDelay: `${0.7 + k * 0.05}s`,
+                  }}
+                />
+                <span className="text-[0.65rem] text-crema/60">{MESES_CORTOS[k]}</span>
+              </div>
+            ))}
+          </div>
+          <p className="mt-6 text-xl text-crema/90 entra" style={{ animationDelay: "1.2s" }}>
+            Te anotaron {maxMes} {maxMes === 1 ? "vez" : "veces"}. ¿Qué te pasó en {MESES[mes]}?
+          </p>
+        </>
+      ),
+    });
+  }
+
+  // Tu hora peligrosa
+  const porHora = p.por_hora ?? null;
+  const maxHora = porHora ? Math.max(...porHora) : 0;
+  if (porHora && maxHora > 0 && p.anotado >= 3) {
+    const hora = porHora.indexOf(maxHora);
+    h.push({
+      clave: "hora",
+      color: 2,
+      contenido: (
+        <>
+          <p className={`${titulo} entra`}>Tu hora peligrosa</p>
+          <p className={`${grande} entra-grande mt-2`} style={{ animationDelay: "0.25s" }}>
+            {String(hora).padStart(2, "0")}h
+          </p>
+          <p className="mt-8 text-xl text-crema/90 entra" style={{ animationDelay: "0.9s" }}>
+            {textoHora(hora)} A esa hora te anotaron {maxHora} {maxHora === 1 ? "vez" : "veces"}.
+          </p>
         </>
       ),
     });
@@ -175,6 +261,48 @@ function armar(d: Required<Datos>): Historia[] {
           </blockquote>
           <p className="mt-8 text-xl text-crema/90 entra" style={{ animationDelay: "1s" }}>
             La anotó {ft.autor} y tuvo {ft.reacciones} {ft.reacciones === 1 ? "reacción" : "reacciones"}.
+          </p>
+        </>
+      ),
+    });
+  }
+
+  // Tu primera frase del año (si no es la misma que la más festejada)
+  if (p.primera && p.primera.texto !== p.frase_top?.texto) {
+    const pr = p.primera;
+    h.push({
+      clave: "primera",
+      color: 0,
+      contenido: (
+        <>
+          <p className={`${titulo} entra`}>Así empezó todo</p>
+          <p className="mt-2 text-lg text-crema/75 entra" style={{ animationDelay: "0.2s" }}>
+            Tu primera frase del año, el {fechaLarga(pr.fecha)}
+          </p>
+          <blockquote className={`disco mt-6 leading-[1.08] entra-grande break-words ${tamanoFrase(pr.texto)}`} style={{ animationDelay: "0.4s" }}>
+            <Frase texto={pr.texto} />
+          </blockquote>
+          <p className="mt-8 text-xl text-crema/90 entra" style={{ animationDelay: "1s" }}>
+            La anotó {pr.autor}. Después ya no hubo vuelta atrás.
+          </p>
+        </>
+      ),
+    });
+  }
+
+  // Con quién aparecés en los diálogos anotados
+  if (p.duo && p.duo.cantidad >= 2) {
+    h.push({
+      clave: "duo",
+      color: 1,
+      contenido: (
+        <>
+          <p className={`${titulo} entra`}>Tu dúo del año</p>
+          <p className={`${nombreGrande} entra-grande mt-4`} style={{ animationDelay: "0.3s" }}>
+            {p.nombre} & {p.duo.nombre}
+          </p>
+          <p className="mt-8 text-xl text-crema/90 entra" style={{ animationDelay: "0.9s" }}>
+            Aparecieron juntos en {p.duo.cantidad} diálogos anotados. Algo hay.
           </p>
         </>
       ),
@@ -216,6 +344,13 @@ function armar(d: Required<Datos>): Historia[] {
           {p.a_quien_mas && (
             <p className="mt-8 text-xl text-crema/90 entra" style={{ animationDelay: "1s" }}>
               Tu víctima favorita: {p.a_quien_mas.nombre}, con {p.a_quien_mas.cantidad}.
+            </p>
+          )}
+          {d.puestoAnoto && (
+            <p className="mt-3 text-lg text-crema/80 entra" style={{ animationDelay: "1.4s" }}>
+              {d.puestoAnoto === 1
+                ? "Nadie anotó más que vos. Sos la policía del canal."
+                : `Puesto ${d.puestoAnoto} de ${d.deCuantosAnotan} entre los que más anotan.`}
             </p>
           )}
         </>
@@ -277,7 +412,67 @@ function armar(d: Required<Datos>): Historia[] {
     });
   }
 
+  if (d.nominaciones.length) {
+    const ganadas = d.nominaciones.filter((n) => n.gano).length;
+    h.push({
+      clave: "nominaciones",
+      color: 3,
+      contenido: (
+        <>
+          <p className={`${titulo} entra`}>En la gala estuviste nominado en</p>
+          <ul className="mt-6 flex flex-wrap gap-2.5">
+            {d.nominaciones.map((n, k) => (
+              <li
+                key={n.titulo}
+                className={`entra rounded-full px-4 py-2 text-lg font-bold ${n.gano ? "bg-oro text-noche" : "bg-white/10 text-crema"}`}
+                style={{ animationDelay: `${0.3 + k * 0.12}s` }}
+              >
+                {n.gano && "🏆 "}
+                {n.titulo}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-8 text-xl text-crema/90 entra" style={{ animationDelay: `${0.5 + d.nominaciones.length * 0.12}s` }}>
+            {d.nominaciones.some((n) => n.gano === null)
+              ? "Quién ganó se sabe en la gala."
+              : ganadas
+                ? `Y te llevaste ${ganadas === 1 ? "uno" : ganadas}. Ídolo.`
+                : "No ganaste ninguno. El año que viene."}
+          </p>
+        </>
+      ),
+    });
+  }
+
+  const pers = personalidad(p, d.meses.length);
+  h.push({
+    clave: "personalidad",
+    color: 5,
+    contenido: (
+      <>
+        <p className={`${titulo} entra`}>Tu personalidad del año</p>
+        <p className="disco holo text-[clamp(3.2rem,14vw,6rem)] leading-[0.95] mt-4 entra-grande" style={{ animationDelay: "0.3s" }}>
+          {pers.nombre}
+        </p>
+        <p className="mt-8 text-xl text-crema/90 entra" style={{ animationDelay: "1s" }}>
+          {pers.texto}
+        </p>
+      </>
+    ),
+  });
+
   return h;
+}
+
+/** "Te anotaron el doble que en 2025" y variantes */
+function comparar(ahora: number, antes: number, anioAntes: number) {
+  if (!antes) return `En ${anioAntes} nadie te había anotado. Debut con todo.`;
+  if (ahora === antes) return `Igual que en ${anioAntes}: ${antes}. Constancia.`;
+  const r = ahora / antes;
+  if (r >= 2) return `${r >= 3 ? `El ${Math.floor(r) === 3 ? "triple" : `x${Math.floor(r)}`}` : "El doble"} que en ${anioAntes} (${antes}). Te soltaste.`;
+  if (r > 1) return `Más que en ${anioAntes} (${antes}). Vas para arriba.`;
+  if (r <= 0.5) return `En ${anioAntes} fueron ${antes}. Te estás cuidando.`;
+  return `Menos que en ${anioAntes} (${antes}). ¿Te portaste bien?`;
 }
 
 // Cuanto más larga la frase, más chica la letra (si no, se pisa con la barra de arriba)
@@ -398,6 +593,7 @@ function Resumen({
   const [guardando, setGuardando] = useState(false);
 
   const filas: [string, string][] = [];
+  const pers = personalidad(p, d.meses.length);
   if (p.anotado) filas.push(["Te anotaron", `${p.anotado} ${p.anotado === 1 ? "vez" : "veces"}`]);
   if (p.anoto) filas.push(["Anotaste", `${p.anoto} ${p.anoto === 1 ? "frase" : "frases"}`]);
   if (p.quien_mas && p.quien_mas.cantidad >= 2) filas.push(["Tu fan", p.quien_mas.nombre]);
@@ -434,6 +630,7 @@ function Resumen({
         </div>
         <p className="disco holo text-2xl">Gay Awards {d.anio}</p>
         <p className="disco text-[clamp(2.6rem,12vw,4rem)] leading-none mt-3 break-words">{p.nombre}</p>
+        <p className="mt-2 inline-block rounded-full bg-oro text-noche text-sm font-extrabold px-3 py-1">{pers.nombre}</p>
         {p.frase_top && (
           <p className={`mt-4 italic text-crema/90 line-clamp-4 ${p.frase_top.texto.length > 90 ? "text-base" : "text-lg"}`}>
             <Frase texto={p.frase_top.texto} comentario={false} />
