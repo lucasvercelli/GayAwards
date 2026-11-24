@@ -19,6 +19,7 @@ const Trofeo3D = dynamic(() => import("@/components/Trofeo3D").then((m) => m.Tro
   loading: () => <div className="w-full h-full grid place-items-center text-[13vh]" aria-hidden>🏆</div>,
 });
 import { Frase } from "@/components/Frase";
+import { Captura } from "@/components/Captura";
 import { esFraseNominado } from "@/lib/frase";
 
 type Datos = { publicados: boolean; votantes?: number; anio?: number; categorias?: CategoriaResultado[] };
@@ -550,7 +551,13 @@ function Nominados({ cat, claro, sonido, leer }: { cat: CategoriaResultado; clar
     return () => clearTimeout(t);
   }, [leer, orden, paso]);
 
-  const columnas = cantidad <= 3 ? cantidad : cantidad === 4 ? 2 : cantidad <= 6 ? 3 : cantidad <= 12 ? 4 : 5;
+  // Categoría de capturas (la mayoría con imagen): la imagen es lo que importa, va grande y siempre
+  const deCapturas = cantidad > 0 && lista.filter((f) => f.imagen).length * 2 >= cantidad;
+  const columnas = deCapturas
+    ? cantidad <= 4 ? cantidad : cantidad <= 6 ? 3 : cantidad <= 12 ? 4 : 5
+    : cantidad <= 3 ? cantidad : cantidad === 4 ? 2 : cantidad <= 6 ? 3 : cantidad <= 12 ? 4 : 5;
+  const filas = Math.ceil(cantidad / Math.max(columnas, 1));
+  const altoCaptura = filas <= 1 ? 44 : filas === 2 ? 27 : filas === 3 ? 15 : 10; // en vh
   const compacto = cantidad > 8;
 
   return (
@@ -563,17 +570,24 @@ function Nominados({ cat, claro, sonido, leer }: { cat: CategoriaResultado; clar
         {orden.map((f, k) => (
           <li
             key={f.id}
-            className="entra rounded-[3vh] bg-white/[0.06] border border-white/10 backdrop-blur-sm p-[2.6vh] flex flex-col gap-[1.4vh]"
+            className={`entra rounded-[3vh] bg-white/[0.06] border border-white/10 backdrop-blur-sm flex flex-col ${deCapturas ? "p-[1.4vh] gap-[1vh]" : "p-[2.6vh] gap-[1.4vh]"}`}
             style={{ animationDelay: `${0.6 + k * paso}s`, flexBasis: `calc(${100 / columnas}% - 2.4vh)` }}
           >
-            {f.imagen && !compacto && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={f.imagen} alt="" className="w-full h-[22vh] object-contain rounded-[2vh] bg-black/30" />
+            {f.imagen && deCapturas ? (
+              <div style={{ height: `${altoCaptura}vh` }}>
+                <Captura src={f.imagen} alt={`Captura de ${f.nombre}`} className="w-full h-full rounded-[2vh]" />
+              </div>
+            ) : (
+              f.imagen &&
+              !compacto && <Captura src={f.imagen} alt={`Captura de ${f.nombre}`} className="w-full h-[22vh] rounded-[2vh]" />
             )}
-            <p className={`font-extrabold leading-tight ${compacto ? "text-[3vh]" : "text-[4.2vh]"}`} style={{ color: claro }}>
+            <p
+              className={`font-extrabold leading-tight ${deCapturas ? "text-[3vh] text-center" : compacto ? "text-[3vh]" : "text-[4.2vh]"}`}
+              style={{ color: claro }}
+            >
               {f.nombre}
             </p>
-            {descripcionSinSpoiler(f) && (
+            {!deCapturas && descripcionSinSpoiler(f) && (
               <p className={`text-crema/90 leading-snug ${compacto ? "text-[2.1vh] line-clamp-2" : "text-[2.9vh] line-clamp-3"}`}>
                 {esFrase(f) ? <Frase texto={f.descripcion} comentario={false} /> : f.descripcion}
               </p>
@@ -725,7 +739,10 @@ function Revelacion({
               <Trofeo3D nombre={ganadores[0].nombre} premio={cat.titulo} anio={anio} zoom={1.15} className="w-full h-full" />
             </div>
           ) : (
-            <div className={`cae leading-none ${muchos ? "text-[8vh] mb-[1vh]" : "text-[13vh] mb-[2vh]"}`} aria-hidden>
+            <div
+              className={`cae leading-none ${muchos || (!empate && ganadores[0].imagen) ? "text-[7vh] mb-[1vh]" : "text-[13vh] mb-[2vh]"}`}
+              aria-hidden
+            >
               {empate ? "🤝" : "🏆"}
             </div>
           )}
@@ -742,9 +759,12 @@ function Revelacion({
                   className="entra-grande min-w-0"
                   style={{ animationDelay: `${0.15 + k * 0.15}s`, flexBasis: `calc(${100 / colsEmpate}% - 4vw)` }}
                 >
-                  {!muchos && g.imagen && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={g.imagen} alt="" className="mx-auto max-h-[22vh] rounded-[2vh] mb-[2vh] shadow-2xl" />
+                  {g.imagen && (
+                    <Captura
+                      src={g.imagen}
+                      alt={`Captura de ${g.nombre}`}
+                      className={`w-full rounded-[2vh] mb-[2vh] shadow-2xl ring-2 ring-oro/60 ${muchos ? "h-[14vh]" : "h-[26vh]"}`}
+                    />
                   )}
                   <p
                     className={`disco oro-brillo leading-[1] break-words ${
@@ -757,7 +777,7 @@ function Revelacion({
                   >
                     {g.nombre}
                   </p>
-                  {!muchos && g.descripcion && (
+                  {!muchos && g.descripcion && !g.imagen && (
                     <p className="mt-[2vh] text-crema leading-snug text-[2.8vh] line-clamp-4">
                       {esFrase(g) ? <Frase texto={g.descripcion} /> : g.descripcion}
                     </p>
@@ -769,11 +789,16 @@ function Revelacion({
             ganadores.map((g) => (
               <div key={g.id} className="entra-grande max-w-[80vw]" style={{ animationDelay: "0.15s" }}>
                 {g.imagen && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={g.imagen} alt="" className="mx-auto max-h-[30vh] rounded-[2vh] mb-[3vh] shadow-2xl" />
+                  <Captura
+                    src={g.imagen}
+                    alt={`Captura ganadora de ${g.nombre}`}
+                    className="mx-auto h-[46vh] w-[min(80vw,61vh)] rounded-[2.5vh] mb-[3vh] shadow-2xl ring-4 ring-oro/70"
+                  />
                 )}
-                <p className="disco oro-brillo leading-[0.95] text-[min(13vw,20vh)] break-words">{g.nombre}</p>
-                {g.descripcion && (
+                <p className={`disco oro-brillo leading-[0.95] break-words ${g.imagen ? "text-[min(9vw,12vh)]" : "text-[min(13vw,20vh)]"}`}>
+                  {g.nombre}
+                </p>
+                {g.descripcion && !g.imagen && (
                   <p
                     className={`mt-[3vh] text-crema leading-snug mx-auto ${
                       g.descripcion.length > 70 ? "text-[3.4vh] max-w-[60vw]" : "text-[4.6vh] max-w-[70vw]"

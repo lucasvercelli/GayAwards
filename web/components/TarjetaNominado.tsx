@@ -2,6 +2,7 @@
 import type { Nominado } from "@/lib/datos";
 import { nombreMes } from "@/lib/cliente";
 import { Frase } from "@/components/Frase";
+import { Captura } from "@/components/Captura";
 
 /** Una frase o una persona, lista para elegir */
 export function TarjetaNominado({
@@ -51,13 +52,8 @@ export function TarjetaNominado({
       )}
 
       {n.imagen && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={n.imagen}
-          alt={`Captura nominada: ${n.nombre}`}
-          loading="lazy"
-          className="w-full max-h-80 object-contain rounded-xl bg-noche/60"
-        />
+        // Marco fijo: todas las capturas del mismo tamaño, sin importar su resolución
+        <Captura src={n.imagen} alt={`Captura nominada: ${n.nombre}`} ampliable className="w-full aspect-[4/3] rounded-xl" />
       )}
 
       {esFrase ? (
@@ -87,8 +83,9 @@ export function TarjetaNominado({
 
 function Detalles({ n }: { n: Nominado }) {
   const partes: React.ReactNode[] = [];
-  if (n.mes) partes.push(<span key="m">Ganadora de {nombreMes(n.mes)}</span>);
-  if (n.autor) partes.push(<span key="a">anotó {n.autor}</span>);
+  // "Ganadora de…" solo en las frases que ganaron una encuesta del mes (Puto de Oro)
+  if (n.mes && n.origen === "mensual") partes.push(<span key="m">Ganadora de {nombreMes(n.mes)}</span>);
+  if (n.autor) partes.push(<span key="a">{n.imagen ? "la subió" : "anotó"} {n.autor}</span>);
   if (!partes.length && !n.discordUrl) return null;
   return (
     <p className="text-sm text-lila flex flex-wrap gap-x-3 gap-y-1 mt-2">
