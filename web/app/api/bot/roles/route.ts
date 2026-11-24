@@ -22,6 +22,7 @@ function personasDe(nombre: string) {
 
 export async function GET(req: Request) {
   if (!esElBot(req)) return error("No autorizado", 401);
+  const todas = new URL(req.url).searchParams.get("todas") === "1";
   await dbLista();
   const r = await resultados();
   const [personas, apodos, entregados] = await Promise.all([
@@ -56,7 +57,8 @@ export async function GET(req: Request) {
       });
       return { categoria_id: c.id, titulo: c.titulo, goty: c.id === CATEGORIA_MENSUAL, ganadores: unicos };
     })
-    .filter((p) => p.ganadores.length);
+    // Con ?todas=1 (prueba de roles) van también las que todavía no tienen ganador
+    .filter((p) => todas || p.ganadores.length);
 
   return json({ anio: r.anio, premios, entregados: entregados ?? {} });
 }

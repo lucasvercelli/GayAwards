@@ -383,6 +383,7 @@ function Acciones({
   const vista = idVista ? porId.get(idVista) : undefined;
   const ordenRoles = idRoles ? porId.get(idRoles) : undefined;
   const planRoles = Array.isArray(ordenRoles?.datos) ? (ordenRoles.datos as PlanRol[]) : null;
+  const esPruebaRoles = Boolean(ordenRoles?.args?.prueba || ordenRoles?.args?.quitar_prueba);
   const canales = d.estado?.canales ?? [];
 
   const pedirA = async (clave: string, tipo: string, args: Record<string, unknown> = {}) => {
@@ -620,8 +621,34 @@ function Acciones({
                 if (id) setIdRoles(id);
               },
               "btn-chicle",
-              !planRoles
+              !planRoles || esPruebaRoles
             )}
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+            <span className="text-lila">Probar antes:</span>
+            <button
+              type="button"
+              className="underline text-chicle hover:text-crema disabled:opacity-50"
+              disabled={enviando === "rolesPrueba"}
+              onClick={async () => {
+                if (!confirm("¿Darte todos los roles de premios a vos solo, para ver cómo quedan? Se crean en el servidor.")) return;
+                const id = await pedirA("rolesPrueba", "roles", { prueba: true });
+                if (id) setIdRoles(id);
+              }}
+            >
+              Dármelos a mí
+            </button>
+            <button
+              type="button"
+              className="underline text-lila hover:text-crema disabled:opacity-50"
+              disabled={enviando === "rolesQuitar"}
+              onClick={async () => {
+                const id = await pedirA("rolesQuitar", "roles", { quitar_prueba: true });
+                if (id) setIdRoles(id);
+              }}
+            >
+              Sacarme los de prueba
+            </button>
           </div>
           {!planRoles && !enMarcha(ordenRoles) && (
             <p className="text-xs text-lila">Para entregar, primero tocá “Ver a quién le toca”.</p>
