@@ -4,6 +4,7 @@ import { error, esElBot, json } from "@/lib/api";
 import { resultados } from "@/lib/datos";
 import { leerJson, leerPersonas } from "@/lib/premios";
 import { leerApodos, normalClave } from "@/lib/apodos";
+import { leerArchivo } from "@/lib/archivo";
 
 export const dynamic = "force-dynamic";
 
@@ -60,7 +61,17 @@ export async function GET(req: Request) {
     // Con ?todas=1 (prueba de roles) van también las que todavía no tienen ganador
     .filter((p) => todas || p.ganadores.length);
 
-  return json({ anio: r.anio, premios, entregados: entregados ?? {} });
+  // Antes de la primera entrega, el rol del campeón ya existía a mano ("GAY DEL AÑO 2025"): lo tiene el que ganó
+  // el año pasado, así que se le saca a él cuando se entregue
+  const anteriores: Entregados = { ...(entregados ?? {}) };
+  if (!anteriores[CATEGORIA_MENSUAL]) {
+    const archivo = await leerArchivo(r.anio - 1);
+    const campeon = archivo?.premios.find((p) => p.categoriaId === CATEGORIA_MENSUAL || /puto de oro|goty/i.test(p.titulo));
+    const ids = (campeon?.ganadores ?? []).map((g) => idPorNombre.get(normalClave(g.nombre))).filter((x): x is string => Boolean(x));
+    if (ids.length) anteriores[CATEGORIA_MENSUAL] = { rol: null, ids };
+  }
+
+  return json({ anio: r.anio, premios, entregados: anteriores });
 }
 
 // El bot avisa qué entregó, para sacárselo al que lo tenía cuando gane otro

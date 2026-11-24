@@ -209,6 +209,7 @@ async function preparar() {
   await cargarGala2025();
   await crearPutomaniaco();
   await correccionesNoviembre();
+  await felipeEsPipe();
 }
 
 // Categoría automática que pidió Lucas el 15/11/2026: el que más PUTOM ganó en el año. Se crea una sola vez.
@@ -298,6 +299,14 @@ async function correccionesNoviembre() {
      WHERE nombre LIKE '% y %' AND categoria_id IN (SELECT id FROM categorias WHERE lower(titulo) LIKE '%dúo%' OR lower(titulo) LIKE '%duo%')`
   );
   await client.execute("INSERT OR REPLACE INTO config (clave, valor) VALUES ('correcciones_nov_v1', '1')");
+}
+
+/** Una sola vez: Felipe (nominado y campeón 2025) es Pipe en Discord */
+async function felipeEsPipe() {
+  const ya = await client.execute("SELECT valor FROM config WHERE clave = 'apodo_felipe_v1'");
+  if (ya.rows.length) return;
+  await client.execute({ sql: "INSERT OR IGNORE INTO apodos (clave, nombre) VALUES (?, ?)", args: ["felipe", "Pipe"] });
+  await client.execute("INSERT OR REPLACE INTO config (clave, valor) VALUES ('apodo_felipe_v1', '1')");
 }
 
 /** Llamar antes de usar la base. Crea las tablas la primera vez. */
