@@ -32,7 +32,16 @@ export type Persona = {
   por_hora?: number[] | null;
   primera?: { texto: string; fecha: string; autor: string; url: string } | null;
   duo?: { nombre: string; cantidad: number } | null;
+  // Otras cuentas de Discord de la misma persona (el bot las junta por nombre real)
+  otros_ids?: string[];
 };
+
+/** La persona de ese ID de Discord, aunque sea una cuenta secundaria; devuelve también su ID principal */
+export function buscarPersona(personas: Record<string, Persona>, id: string): [string, Persona] | null {
+  if (personas[id]) return [id, personas[id]];
+  const e = Object.entries(personas).find(([, p]) => p.otros_ids?.includes(id));
+  return e ?? null;
+}
 
 export const CLAVES_AUTOMATICAS: Record<string, { nombre: string; explicacion: string }> = {
   stalker: { nombre: "Stalker de Oro", explicacion: "El que más anotó a una misma persona." },

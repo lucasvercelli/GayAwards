@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 import { esAdminId } from "@/lib/auth";
 import { error, esElBot } from "@/lib/api";
 import { ganadoresDelAnio, leerConfig } from "@/lib/datos";
-import { anioEdicion, leerPersonas } from "@/lib/premios";
+import { anioEdicion, buscarPersona, leerPersonas } from "@/lib/premios";
 import { leerApodos, normalClave } from "@/lib/apodos";
 import { personalidad } from "@/lib/personalidad";
 import { fraseEnUnaLinea } from "@/lib/frase";
@@ -25,13 +25,14 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/bot/tu-anio/
 
   const anio = anioEdicion();
   const personas = (await leerPersonas(anio)) ?? {};
-  const p = personas[id];
+  const [idPrincipal, p] = buscarPersona(personas, id) ?? [id, undefined];
+  const misIds = new Set([idPrincipal, ...(p?.otros_ids ?? [])]);
   if (!p || (!p.anotado && !p.anoto)) return error("Sin datos", 404);
 
   const apodos = await leerApodos();
   const real = (t: string) => normalClave(apodos.get(normalClave(t)) ?? t);
   const meses = (await ganadoresDelAnio(anio)).filter((g) =>
-    g.discordUserId ? g.discordUserId === id : real(g.nombre) === real(p.nombre)
+    g.discordUserId ? misIds.has(g.discordUserId) : real(g.nombre) === real(p.nombre)
   ).length;
 
   const filas: [string, string][] = [];
