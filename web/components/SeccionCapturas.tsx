@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pedir } from "@/lib/cliente";
 import type { CapturaBot } from "@/app/api/admin/capturas/route";
 
@@ -28,6 +28,15 @@ export function SeccionCapturas({ categorias, accion }: { categorias: Categoria[
   const [error, setError] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<Filtro>("todas");
   const [enviando, setEnviando] = useState<string | null>(null);
+  // Recalcular: el bot pasa cada 30 s a buscar el pedido y tarda un par de minutos en recorrer el canal
+  const [calculo, setCalculo] = useState<"calculando" | "sin-fotos" | null>(null);
+  const vivo = useRef(true);
+  useEffect(() => {
+    vivo.current = true;
+    return () => {
+      vivo.current = false;
+    };
+  }, []);
 
   const candidatas = categorias.filter((c) => c.tipo !== "automatica");
   const porDefecto = candidatas.find((c) => /captura|visual|foto/i.test(c.titulo))?.id ?? "";
@@ -80,6 +89,36 @@ export function SeccionCapturas({ categorias, accion }: { categorias: Categoria[
     }
   };
 
+  const recalcular = async () => {
+    if (!d) return;
+    const antes = d.actualizado;
+    const anioCalculo = d.anio;
+    setCalculo("calculando");
+    try {
+      await pedir("/api/admin/bot", { method: "POST", body: JSON.stringify({ tipo: "estadisticas", args: { anio: anioCalculo } }) });
+    } catch (e) {
+      setCalculo(null);
+      alert((e as Error).message);
+      return;
+    }
+    // Espera hasta 6 minutos a que el bot suba los datos nuevos
+    for (let i = 0; i < 60 && vivo.current; i++) {
+      await new Promise((r) => setTimeout(r, 6000));
+      try {
+        const nuevo = await pedir<Datos>(`/api/admin/capturas?anio=${anioCalculo}`);
+        if (nuevo.actualizado !== antes) {
+          if (!vivo.current) return;
+          setD(nuevo);
+          setCalculo(nuevo.capturas ? null : "sin-fotos");
+          return;
+        }
+      } catch {
+        // se reintenta
+      }
+    }
+    if (vivo.current) setCalculo("sin-fotos");
+  };
+
   const nominada = (c: CapturaBot) => cat?.nominados.some((n) => n.discordUrl?.includes(c.message_id)) ?? false;
 
   return (
@@ -109,10 +148,28 @@ export function SeccionCapturas({ categorias, accion }: { categorias: Categoria[
       </p>
 
       {error && <p className="mt-3 text-rojo">{error}</p>}
-      {d && !d.capturas && (
-        <p className="mt-4 text-crema/70">
-          Todavía no hay fotos de {d.anio}: aparecen cuando el bot vuelve a calcular las estadísticas.
+      {d && (
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <button className="btn btn-chicle py-1.5 text-sm" disabled={calculo === "calculando"} onClick={recalcular}>
+            {calculo === "calculando" ? "Calculando…" : "Recalcular"}
+          </button>
+          <span className="text-sm text-lila">
+            {calculo === "calculando"
+              ? "El bot está recorriendo el canal, tarda un par de minutos. Se actualiza solo."
+              : d.actualizado
+                ? `Último cálculo: ${new Date(d.actualizado).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`
+                : null}
+          </span>
+        </div>
+      )}
+      {calculo === "sin-fotos" && (
+        <p className="mt-3 text-oro">
+          El bot calculó pero no mandó las fotos: seguramente todavía tiene la versión anterior (tarda unos minutos en
+          actualizarse después de cada cambio). Esperá un rato y volvé a tocar Recalcular.
         </p>
+      )}
+      {d && !d.capturas && calculo !== "sin-fotos" && calculo !== "calculando" && (
+        <p className="mt-4 text-crema/70">Todavía no hay fotos de {d.anio}: tocá Recalcular y aparecen en un par de minutos.</p>
       )}
 
       {d?.capturas && (
@@ -133,20 +190,6 @@ export function SeccionCapturas({ categorias, accion }: { categorias: Categoria[
                 {texto}
               </button>
             ))}
-            <button
-              className="btn btn-chicle py-1.5 text-sm ml-auto"
-              disabled={enviando === "recalcular"}
-              onClick={async () => {
-                setEnviando("recalcular");
-                await accion(
-                  () => pedir("/api/admin/bot", { method: "POST", body: JSON.stringify({ tipo: "estadisticas", args: { anio: d.anio } }) }),
-                  "Listo: el bot recalcula en un ratito"
-                );
-                setEnviando(null);
-              }}
-            >
-              Recalcular
-            </button>
           </div>
 
           {candidatas.length > 0 && (
@@ -253,7 +296,7 @@ export function SeccionCapturas({ categorias, accion }: { categorias: Categoria[
               })}
             </ul>
           )}
-          {totales.aMano > 0 && <p className="mt-3 text-sm text-lila">{totales.aMano} marcadas a mano.</p>}
+          {totales.aMano > 0 && <p className="mt-3 text-sm text-lila">{totales.aMano === 1 ? "1 marcada a mano." : `${totales.aMano} marcadas a mano.`}</p>}
         </>
       )}
     </section>
