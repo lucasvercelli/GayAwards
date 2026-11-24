@@ -193,6 +193,11 @@ function PanelAdmin() {
               <p className="font-bold" style={{ color: FRANJA_CLARA[i % 6] }}>
                 {c.titulo} <span className="text-lila font-normal text-sm">({c.totalVotos} {c.totalVotos === 1 ? "voto" : "votos"})</span>
               </p>
+              {c.empate.length > 1 && (
+                <p className="text-xs text-oro mt-0.5">
+                  {c.desempateElegido ? "Empate desempatado a mano" : "Empate: elegí el ganador abajo, en Categorías"}
+                </p>
+              )}
               <ul className="mt-2 space-y-1.5">
                 {c.resultados.slice(0, 5).map((f) => (
                   <li key={f.id} className="text-sm">
@@ -367,6 +372,8 @@ function EditorCategoria({
   let resumen = `${cat.nominados.length} ${cat.nominados.length === 1 ? "nominado" : "nominados"}`;
   if (cat.tipo === "jurado") resumen += ganadoresJurado ? ", ganador elegido" : ", falta elegir ganador";
   if (cat.tipo === "automatica") resumen = resultado?.resultados.length ? `ganador: ${resultado.resultados.filter((r) => r.ganador).map((r) => r.nombre).join(" y ")}` : "sin datos todavía";
+  const hayEmpate = (resultado?.empate.length ?? 0) > 1;
+  if (hayEmpate) resumen += resultado?.desempateElegido ? " · empate desempatado a mano" : " · ¡empate! elegí el ganador";
 
   return (
     <div className="flex gap-2 items-start">
@@ -399,7 +406,7 @@ function EditorCategoria({
           >
             {TIPOS[cat.tipo] ?? cat.tipo}
           </span>
-          <span className={`text-sm ${cat.tipo === "jurado" && !ganadoresJurado ? "text-oro" : "text-lila"}`}>{resumen}</span>
+          <span className={`text-sm ${(cat.tipo === "jurado" && !ganadoresJurado) || (hayEmpate && !resultado?.desempateElegido) ? "text-oro" : "text-lila"}`}>{resumen}</span>
           <span className="ml-auto text-lila" aria-hidden>{abierta ? "−" : "+"}</span>
         </summary>
         <div className="px-5 pb-5 space-y-5">
@@ -468,6 +475,8 @@ function EditorCategoria({
             </div>
           )}
 
+          {resultado && hayEmpate && <Desempate resultado={resultado} accion={accion} />}
+
           {cat.tipo === "automatica" ? (
             <VistaAutomatica resultado={resultado} anio={anio} categoriaId={cat.id} accion={accion} />
           ) : (
@@ -488,6 +497,43 @@ function EditorCategoria({
           )}
         </div>
       </details>
+    </div>
+  );
+}
+
+function Desempate({ resultado, accion }: { resultado: CategoriaResultado; accion: Accion }) {
+  const elegir = (clave: string | null, ok: string) =>
+    accion(() => pedir("/api/admin/desempate", { method: "POST", body: JSON.stringify({ categoriaId: resultado.id, clave }) }), ok);
+  const elegido = resultado.desempateElegido;
+  return (
+    <div className="rounded-xl border-2 border-oro/50 bg-oro/10 p-4">
+      <p className="font-bold text-oro">Empate entre {resultado.empate.length}</p>
+      <p className="text-sm text-crema/80 mt-0.5">
+        {elegido
+          ? "Ya elegiste quién gana. En la gala y en el Salón aparece solo ese. Podés cambiarlo o volver al empate."
+          : "Elegí quién se lleva el premio. Si no elegís, en la gala ganan todos los empatados."}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {resultado.empate.map((e) => (
+          <button
+            key={e.clave}
+            className={`rounded-full px-4 py-1.5 text-sm font-semibold border-2 max-w-full truncate ${
+              elegido === e.clave ? "bg-oro text-noche border-oro" : "border-oro/40 text-crema hover:border-oro"
+            }`}
+            onClick={() => elegir(e.clave, `Gana ${e.nombre}`)}
+            aria-pressed={elegido === e.clave}
+            title={e.nombre}
+          >
+            {elegido === e.clave && "👑 "}
+            {e.nombre}
+          </button>
+        ))}
+        {elegido && (
+          <button className="text-sm underline text-lila hover:text-crema px-2" onClick={() => elegir(null, "Volvió el empate")}>
+            Dejar el empate
+          </button>
+        )}
+      </div>
     </div>
   );
 }

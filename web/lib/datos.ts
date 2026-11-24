@@ -2,6 +2,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { db, dbLista } from "./db";
 import { categorias, config, estadisticas, nominados, votos } from "./schema";
 import { anioEdicion, filasAutomaticas } from "./premios";
+import { fraseEnUnaLinea } from "./frase";
 
 export type Config = {
   votacionAbierta: boolean;
@@ -137,7 +138,20 @@ export async function guardarVotos(votante: { id: string; nombre: string }, eleg
   return guardados;
 }
 
-/** Resultados por categoría, ordenados de más a menos votado */
+/** Ganador elegido a mano en cada categoría empatada: categoriaId → id del nominado (o claveFila si es automática) */
+export async function desempatesElegidos() {
+  await dbLista();
+  const filas = (await db.select().from(config)).filter((f) => f.clave.startsWith("desempate_"));
+  return Object.fromEntries(filas.filter((f) => f.valor).map((f) => [f.clave.slice("desempate_".length), f.valor])) as Record<string, string>;
+}
+
+export async function guardarDesempate(categoriaId: string, clave: string | null) {
+  await dbLista();
+  const k = `desempate_${categoriaId}`;
+  if (!clave) await db.delete(config).where(eq(config.clave, k));
+  else await db.insert(config).values({ clave: k, valor: clave }).onConflictDoUpdate({ target: config.clave, set: { valor: clave } });
+}
+
 /** Resultados por categoría, ordenados de más a menos votado. Incluye las de jurado y las automáticas. */
 export async function resultados() {
   const cats = await categoriasConNominados();
@@ -147,6 +161,7 @@ export async function resultados() {
     .groupBy(votos.categoriaId, votos.nominadoId);
   const votantes = await db.select({ n: sql<number>`count(distinct ${votos.votanteId})` }).from(votos);
   const anio = anioEdicion();
+  const elegidos = await desempatesElegidos();
 
   const categoriasOut = await Promise.all(
     cats.map(async (c) => {
@@ -156,6 +171,8 @@ export async function resultados() {
         return {
           ...base,
           totalVotos: 0,
+          empate: [] as { clave: string; nombre: string }[],
+          desempateElegido: null as string | null,
           resultados: c.nominados.map((n) => ({ ...n, votos: 0, porcentaje: 0, detalle: "", ganador: n.ganadorJurado })),
         };
       }
@@ -169,11 +186,17 @@ export async function resultados() {
           empatados.length > 1 && empatados.every((f) => f.desempate)
             ? empatados.map((f) => f.desempate as string).sort()[0]
             : null;
+        // Si un admin eligió a mano entre los empatados, gana ese (pisa el desempate automático)
+        const aMano = max > 0 && empatados.length > 1 ? empatados.find((f) => f.claveFila === elegidos[c.id]) : undefined;
+        const gana = (f: (typeof filas)[number]) =>
+          aMano ? f === aMano : max > 0 && f.valor === max && (primero === null || f.desempate === primero);
         return {
           ...base,
           totalVotos: 0,
           pendiente: pendiente ?? null,
           ocultos: ocultos ?? 0,
+          empate: max > 0 && empatados.length > 1 ? empatados.map((f) => ({ clave: f.claveFila, nombre: f.nombre })) : [],
+          desempateElegido: aMano ? aMano.claveFila : null,
           resultados: filas.map((f) => ({
             id: f.id,
             categoriaId: c.id,
@@ -193,7 +216,7 @@ export async function resultados() {
             detalle: f.detalle,
             claveFila: f.claveFila,
             editado: f.editado,
-            ganador: max > 0 && f.valor === max && (primero === null || f.desempate === primero),
+            ganador: gana(f),
           })),
         };
       }
@@ -208,10 +231,15 @@ export async function resultados() {
         })
         .sort((a, b) => b.votos - a.votos);
       const max = filas[0]?.votos ?? 0;
+      const empatados = max > 0 ? filas.filter((f) => f.votos === max) : [];
+      // Empate: si un admin eligió a mano a uno de los empatados, gana solo ese
+      const aMano = empatados.length > 1 ? empatados.find((f) => String(f.id) === elegidos[c.id]) : undefined;
       return {
         ...base,
         totalVotos: total,
-        resultados: filas.map((f) => ({ ...f, ganador: max > 0 && f.votos === max })),
+        empate: empatados.length > 1 ? empatados.map((f) => ({ clave: String(f.id), nombre: f.origen === "mensual" ? `${f.nombre}: ${fraseEnUnaLinea(f.descripcion)}` : f.nombre })) : [],
+        desempateElegido: aMano ? String(aMano.id) : null,
+        resultados: filas.map((f) => ({ ...f, ganador: aMano ? f === aMano : max > 0 && f.votos === max })),
       };
     })
   );
