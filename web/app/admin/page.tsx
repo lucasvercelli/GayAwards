@@ -9,6 +9,7 @@ import { COLORES_ORGULLO, FRANJA_CLARA, nombreMes, pedir } from "@/lib/cliente";
 import type { CategoriaConNominados, CategoriaResultado, Nominado } from "@/lib/datos";
 import { fraseEnUnaLinea } from "@/lib/frase";
 import { PanelBot } from "@/components/PanelBot";
+import { SeccionCapturas } from "@/components/SeccionCapturas";
 
 type Panel = {
   config: {
@@ -261,6 +262,9 @@ function PanelAdmin() {
 
       {/* Para quién cuenta cada frase */}
       {corr && <SeccionCorrecciones c={corr} accion={accion} />}
+
+      {/* Fotos: cuáles cuentan como capturas y nominarlas */}
+      <SeccionCapturas categorias={p.categorias} accion={accion} />
 
       {/* Nombres reales */}
       <SeccionNombres accion={accion} />
