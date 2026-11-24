@@ -20,7 +20,16 @@ type Orden = {
   actualizadoEn: number;
 };
 
-type PlanRol = { premio: string; goty: boolean; rol_existe: boolean; dar: string[]; sacar: string[]; sin_encontrar: string[] };
+type PlanRol = {
+  premio: string;
+  goty: boolean;
+  rol_existe: boolean;
+  rol?: string;
+  recuerdo?: string | null;
+  dar: string[];
+  sacar: string[];
+  sin_encontrar: string[];
+};
 
 type Seleccion = { mes: string; frases: { id: string; texto: string; acusado: string | null; reacciones: number; url: string }[]; guardadoPor: string | null; guardadoEn: number };
 
@@ -604,7 +613,8 @@ function Acciones({
           <p className="font-bold">Roles de los ganadores</p>
           <p className="text-sm text-crema/75">
             Cada ganador recibe en Discord un rol con el nombre del premio (se ve en su perfil). No llevan año: el año que
-            viene se le saca al que lo tenía y pasa al nuevo. El de {premio} va dorado y separado en la lista de miembros.
+            viene se le saca al que lo tenía y pasa al nuevo. El de {premio} es “GAY DEL AÑO” con el año: el campeón
+            aparece separado en la lista de miembros y los de años anteriores se lo quedan de recuerdo, sin separar.
             Primero mirá a quién le toca; después entregalos.
           </p>
           <div className="flex flex-wrap gap-2">
@@ -665,12 +675,15 @@ function Acciones({
                 <li key={r.premio} className="px-4 py-3 text-sm flex flex-wrap gap-x-6 gap-y-1">
                   <span className={`font-bold min-w-44 ${r.goty ? "text-oro" : "text-crema"}`}>
                     {r.premio}
-                    {r.goty && <span className="ml-2 text-xs font-semibold">separado en la lista</span>}
+                    {r.goty && r.rol && <span className="block text-xs font-semibold">rol “{r.rol}”, separado en la lista</span>}
                     {!r.rol_existe && <span className="ml-2 text-xs text-lila font-normal">(rol nuevo)</span>}
                   </span>
                   <span>
                     <span className="text-lila">Recibe:</span> {r.dar.length ? r.dar.join(", ") : "—"}
                   </span>
+                  {r.recuerdo && (
+                    <span className="text-lila">“{r.recuerdo}” queda de recuerdo (deja de verse separado)</span>
+                  )}
                   {r.sacar.length > 0 && (
                     <span>
                       <span className="text-lila">Se le saca a:</span> {r.sacar.join(", ")}
