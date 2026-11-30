@@ -31,12 +31,126 @@ type PlanRol = {
   sin_encontrar: string[];
 };
 
-type Seleccion = { mes: string; frases: { id: string; texto: string; acusado: string | null; reacciones: number; url: string }[]; guardadoPor: string | null; guardadoEn: number };
+type FraseGuardada = {
+  id: string;
+  texto: string;
+  acusado: string | null;
+  reacciones: number;
+  url: string;
+  opcion?: string | null;
+  editado?: string | null;
+};
+type Seleccion = { mes: string; frases: FraseGuardada[]; guardadoPor: string | null; guardadoEn: number };
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const putom = (mes: string) => `PUTOM ${MESES[Number(mes.slice(5)) - 1]?.toUpperCase() ?? ""}`;
 
-type Candidata = { id: string; texto: string; acusado: string | null; reacciones: number; url: string; fecha: string | null };
+type Candidata = {
+  id: string;
+  texto: string;
+  opcion?: string;
+  acusado: string | null;
+  reacciones: number;
+  url: string;
+  fecha: string | null;
+};
+
+const LARGO_OPCION = 55; // Discord corta las opciones de las encuestas acá
+
+/** Cómo sale en la encuesta (lo que arma el bot) si no la editaron */
+const lineaOriginal = (f: { opcion?: string | null; acusado: string | null; texto: string }) =>
+  f.opcion || (f.acusado ? `${f.acusado}: ${f.texto}` : f.texto);
+
+/** Una frase de la encuesta con "Editar" para dejarla prolija (como va a salir la opción) */
+function LineaEditable({
+  original,
+  editado,
+  onGuardar,
+}: {
+  original: string;
+  editado: string | null | undefined;
+  onGuardar: (texto: string | null) => Promise<void> | void;
+}) {
+  const actual = editado || original;
+  const [abierta, setAbierta] = useState(false);
+  const [texto, setTexto] = useState(actual);
+  const [guardando, setGuardando] = useState(false);
+  const largo = texto.replace(/\s+/g, " ").trim().length;
+  const guardar = async (t: string | null) => {
+    setGuardando(true);
+    try {
+      await onGuardar(t);
+      setAbierta(false);
+    } catch (e) {
+      alert((e as Error).message);
+    } finally {
+      setGuardando(false);
+    }
+  };
+  if (!abierta)
+    return (
+      <span className="min-w-0">
+        <span className={editado ? "text-crema" : ""}>{actual}</span>
+        {editado && <span className="ml-2 text-xs text-oro">editada</span>}
+        <button
+          type="button"
+          className="ml-2 text-xs underline text-chicle hover:text-crema"
+          onClick={(e) => {
+            e.preventDefault();
+            setTexto(actual);
+            setAbierta(true);
+          }}
+        >
+          Editar
+        </button>
+      </span>
+    );
+  return (
+    <span className="block space-y-1.5">
+      <textarea
+        className="w-full bg-noche border border-chicle/60 rounded-lg px-3 py-2 text-sm"
+        rows={2}
+        value={texto}
+        autoFocus
+        onChange={(e) => setTexto(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            void guardar(texto.trim() === original.trim() ? null : texto);
+          }
+          if (e.key === "Escape") setAbierta(false);
+        }}
+      />
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+        <span className={largo > LARGO_OPCION ? "text-oro" : "text-lila"}>
+          {largo}/{LARGO_OPCION}
+          {largo > LARGO_OPCION && " · en la opción se corta con “…” (en el mensaje de la encuesta sale entera)"}
+        </span>
+        <span className="ml-auto flex gap-3">
+          {editado && (
+            <button type="button" className="underline text-lila hover:text-crema" disabled={guardando} onClick={() => guardar(null)}>
+              Volver a la original
+            </button>
+          )}
+          <button type="button" className="underline text-lila hover:text-crema" onClick={() => setAbierta(false)}>
+            Cancelar
+          </button>
+          <button
+            type="button"
+            className="font-bold text-chicle hover:text-crema"
+            disabled={guardando || !largo}
+            onClick={() => guardar(texto.trim() === original.trim() ? null : texto)}
+          >
+            {guardando ? "Guardando…" : "Guardar"}
+          </button>
+        </span>
+      </span>
+      <span className="block text-xs text-lila">
+        Escribila como va a salir en la encuesta, con el nombre adelante (“Tomi: …”). Para diálogos: “Pipe: … / Zamora: …”.
+      </span>
+    </span>
+  );
+}
 
 type DatosBot = {
   conectado: boolean;
@@ -364,6 +478,7 @@ function Acciones({
   const [forzar, setForzar] = useState(false);
   const [idCandidatas, setIdCandidatas] = useState<number | null>(null);
   const [elegidas, setElegidas] = useState<string[]>([]);
+  const [ediciones, setEdiciones] = useState<Record<string, string>>({});
   const [guardada, setGuardada] = useState<Seleccion | null>(null);
   const cargarGuardada = useCallback(async (m: string) => {
     try {
@@ -461,6 +576,7 @@ function Acciones({
           <div className="flex flex-wrap gap-2">
             {boton("cand", guardada ? "Cambiar las frases elegidas" : "Elegir las frases a mano", async () => {
               setElegidas(guardada?.frases.map((f) => f.id) ?? []);
+              setEdiciones(Object.fromEntries((guardada?.frases ?? []).filter((f) => f.editado).map((f) => [f.id, f.editado as string])));
               const id = await pedirA("cand", "candidatas", { mes });
               if (id) setIdCandidatas(id);
             }, "btn-chicle")}
@@ -492,10 +608,20 @@ function Acciones({
                   Vaciar
                 </button>
               </div>
-              <ol className="text-sm space-y-1 list-decimal pl-5">
+              <ol className="text-sm space-y-2 list-decimal pl-5">
                 {guardada.frases.map((f) => (
                   <li key={f.id}>
-                    <span className="font-bold">{f.acusado ?? "?"}:</span> {f.texto}
+                    <LineaEditable
+                      original={lineaOriginal(f)}
+                      editado={f.editado}
+                      onGuardar={async (t) => {
+                        const r = await pedir<{ seleccion: Seleccion }>("/api/admin/seleccion", {
+                          method: "PATCH",
+                          body: JSON.stringify({ mes, id: f.id, editado: t }),
+                        });
+                        setGuardada(r.seleccion);
+                      }}
+                    />
                   </li>
                 ))}
               </ol>
@@ -515,8 +641,8 @@ function Acciones({
                 {(candidatas.datos as Candidata[]).map((c) => {
                   const marcada = elegidas.includes(c.id);
                   return (
-                    <li key={c.id}>
-                      <label className={`flex gap-3 rounded-xl px-3 py-2 cursor-pointer border ${marcada ? "border-chicle bg-chicle/10" : "border-lila/15 hover:border-lila/40"}`}>
+                    <li key={c.id} className={`rounded-xl border ${marcada ? "border-chicle bg-chicle/10" : "border-lila/15 hover:border-lila/40"}`}>
+                      <label className="flex gap-3 px-3 py-2 cursor-pointer">
                         <input
                           type="checkbox"
                           checked={marcada}
@@ -530,6 +656,23 @@ function Acciones({
                           </span>
                         </span>
                       </label>
+                      {marcada && (
+                        <div className="px-3 pb-2 pl-10 text-sm">
+                          <span className="text-xs text-lila block">En la encuesta:</span>
+                          <LineaEditable
+                            original={lineaOriginal(c)}
+                            editado={ediciones[c.id]}
+                            onGuardar={(t) =>
+                              setEdiciones((x) => {
+                                const n = { ...x };
+                                if (t) n[c.id] = t;
+                                else delete n[c.id];
+                                return n;
+                              })
+                            }
+                          />
+                        </div>
+                      )}
                     </li>
                   );
                 })}
@@ -540,7 +683,15 @@ function Acciones({
                   const frases = elegidas
                     .map((id) => lista.find((c) => c.id === id))
                     .filter(Boolean)
-                    .map((c) => ({ id: c!.id, texto: c!.texto, acusado: c!.acusado, reacciones: c!.reacciones, url: c!.url }));
+                    .map((c) => ({
+                      id: c!.id,
+                      texto: c!.texto,
+                      acusado: c!.acusado,
+                      reacciones: c!.reacciones,
+                      url: c!.url,
+                      opcion: c!.opcion ?? null,
+                      editado: ediciones[c!.id] ?? null,
+                    }));
                   setEnviando("guardar");
                   try {
                     const r = await pedir<{ seleccion: Seleccion }>("/api/admin/seleccion", {
@@ -557,7 +708,13 @@ function Acciones({
                 }, "btn-chicle", elegidas.length < 2)}
                 {boton("manual", "Publicar ahora", () => {
                   if (confirm(`¿Publicar ya ${putom(mes)} con ${elegidas.length} frases y @everyone?`))
-                    void pedirA("manual", "encuesta_manual", { mes, ids: elegidas, horas: horasEnc ? Number(horasEnc) : null, forzar }).then(
+                    void pedirA("manual", "encuesta_manual", {
+                      mes,
+                      ids: elegidas,
+                      textos: Object.fromEntries(elegidas.filter((i) => ediciones[i]).map((i) => [i, ediciones[i]])),
+                      horas: horasEnc ? Number(horasEnc) : null,
+                      forzar,
+                    }).then(
                       (id) => id && setIdCandidatas(null)
                     );
                 }, "btn-fantasma", elegidas.length < 2)}
