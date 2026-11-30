@@ -1,4 +1,5 @@
 "use client";
+import { fraseEnUnaLinea, partesFrase } from "@/lib/frase";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { pedir } from "@/lib/cliente";
 
@@ -57,9 +58,14 @@ type Candidata = {
 
 const LARGO_OPCION = 55; // Discord corta las opciones de las encuestas acá
 
-/** Cómo sale en la encuesta (lo que arma el bot) si no la editaron */
-const lineaOriginal = (f: { opcion?: string | null; acusado: string | null; texto: string }) =>
-  f.opcion || (f.acusado ? `${f.acusado}: ${f.texto}` : f.texto);
+/** Cómo sale en la encuesta (lo que arma el bot) si no la editaron: sin comillas, diálogos "Pipe: … / Zamora: …" */
+function lineaOriginal(f: { opcion?: string | null; acusado: string | null; texto: string }) {
+  if (f.opcion) return f.opcion;
+  const p = partesFrase(f.texto);
+  if (p.lineas.length > 1 || p.lineas[0]?.quien) return fraseEnUnaLinea(f.texto);
+  const t = fraseEnUnaLinea(f.texto);
+  return f.acusado ? `${f.acusado}: ${t}` : t;
+}
 
 /** Una frase de la encuesta con "Editar" para dejarla prolija (como va a salir la opción) */
 function LineaEditable({
